@@ -227,6 +227,7 @@ export async function sendGameMessage(params: SendGameMessageParams): Promise<Ch
     avatarId: (m.senderAvatar as AvatarId) || (params.senderAvatar as AvatarId) || 'alex',
     text: m.text || text.trim(),
     time: formatMessageTime(m.createdAt),
+    createdAt: m.createdAt || new Date().toISOString(),
     isMe: true,
     isHost: typeof m.isHost === 'boolean' ? m.isHost : isHost,
   };
@@ -311,7 +312,10 @@ export function subscribeToGameChat(
       .on('broadcast', { event: 'new_message' }, (payload) => {
         const data = payload?.payload;
         if (data && data.id && data.text) {
-          dispatchMessage(data);
+          dispatchMessage({
+            ...data,
+            createdAt: data.createdAt || new Date().toISOString(),
+          });
         }
       });
 

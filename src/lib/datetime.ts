@@ -150,6 +150,55 @@ export function formatManilaDateLabel(input: string | Date, now: Date = new Date
 }
 
 /**
+ * Formats a message timestamp into chat history date group label:
+ * "Today", "Yesterday", "Fri, Nov 27", or "Nov 27, 2025" in Asia/Manila.
+ */
+export function formatChatHistoryDate(input?: string | Date | null, now: Date = new Date()): string {
+  if (!input) return 'Today';
+  const todayISO = getManilaTodayISO(now);
+  const yesterdayISO = addDaysToIsoDate(todayISO, -1);
+  let targetISO: string | null = null;
+  let targetDate: Date | null = null;
+
+  if (input instanceof Date) {
+    targetDate = input;
+    targetISO = getManilaParts(input).isoDate;
+  } else {
+    const trimmed = String(input).trim();
+    if (!trimmed) return 'Today';
+    const low = trimmed.toLowerCase();
+    if (low === 'today' || low.startsWith('today')) return 'Today';
+    if (low === 'yesterday' || low.startsWith('yesterday')) return 'Yesterday';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      targetISO = trimmed;
+      targetDate = parseIsoDateToNoonManila(trimmed);
+    } else {
+      const parsed = new Date(trimmed);
+      if (!isNaN(parsed.getTime())) {
+        targetDate = parsed;
+        targetISO = getManilaParts(parsed).isoDate;
+      }
+    }
+  }
+
+  if (!targetISO) return typeof input === 'string' ? input : 'Today';
+  if (targetISO === todayISO) return 'Today';
+  if (targetISO === yesterdayISO) return 'Yesterday';
+
+  const isCurrentYear = targetDate ? targetDate.getFullYear() === now.getFullYear() : targetISO.startsWith(`${now.getFullYear()}-`);
+  if (!isCurrentYear && targetDate && !isNaN(targetDate.getTime())) {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: MANILA_TZ,
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }).format(targetDate);
+  }
+
+  return formatManilaDateShort(targetISO);
+}
+
+/**
  * Parses a 24h ("16:00"), 12h ("4:00 PM"), or ISO timestamp into 24-hour components in Asia/Manila.
  */
 export function parseTimeTo24h(timeStr?: string | null): { hour24: number; minute: number; hhmm: string } | null {

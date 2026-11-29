@@ -1693,10 +1693,22 @@ export const MobileApp: React.FC<MobileAppProps> = ({
         return (
           <MatchGroupChatScreen
             game={isAuthorized ? activeChatGame : null}
+            allGames={bridge.games}
             currentUserName={bridge.userProfile.name}
             currentUserId={bridge.userProfile.id}
             currentUserAvatar={bridge.userProfile.avatarId}
             onBack={goBack}
+            onSelectGame={(g) => {
+              setSelectedGame(g);
+              markGameChatAsRead(
+                g.id,
+                g.sessionId,
+                g.title,
+                userNotificationFilter,
+                true
+              );
+            }}
+            onOpenConversations={() => navigateTo('conversations')}
             onOpenMatchDetail={() => navigateTo('match-detail')}
             onToast={(msg, type) => setToastMessage(msg, type)}
           />
