@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type * as LeafletType from 'leaflet';
+import type { Venue as DbVenue } from '@/types';
+import { FacilityInfoCard } from '@/components/venues/FacilityInfoCard';
 import {
   AlertCircle,
   Crosshair,
@@ -230,6 +232,7 @@ export interface NagaLocationPickerProps {
   hasPin: boolean;
   selectedVenueId?: string;
   showQuickHubs?: boolean;
+  partnerVenues?: DbVenue[];
   onChangeLocation: (update: {
     locationName: string;
     coordinates: [number, number];
@@ -247,6 +250,7 @@ export const NagaLocationPicker: React.FC<NagaLocationPickerProps> = ({
   hasPin,
   selectedVenueId = '',
   showQuickHubs = true,
+  partnerVenues = [],
   onChangeLocation,
   onChangeLocationDetails,
 }) => {
@@ -493,6 +497,30 @@ export const NagaLocationPicker: React.FC<NagaLocationPickerProps> = ({
     return true;
   };
 
+  // Normalize Naga City registered partner facilities
+  const validPartnerVenues = useMemo(() => {
+    return partnerVenues.filter((v) => {
+      if (!v || !v.id || !v.name) return false;
+      const cityMatch = !v.city || v.city.toLowerCase().includes('naga');
+      const hasValidCoords =
+        typeof v.latitude === 'number' &&
+        typeof v.longitude === 'number' &&
+        isWithinNagaCity(v.latitude, v.longitude);
+      return cityMatch && hasValidCoords;
+    });
+  }, [partnerVenues]);
+
+  const selectedPartnerVenue = useMemo(() => {
+    if (!selectedVenueId && !locationName.trim()) return null;
+    return (
+      validPartnerVenues.find((v) => v.id === selectedVenueId) ||
+      validPartnerVenues.find(
+        (v) => v.name.trim().toLowerCase() === locationName.trim().toLowerCase()
+      ) ||
+      null
+    );
+  }, [validPartnerVenues, selectedVenueId, locationName]);
+
   const handleSearchChange = (val: string) => {
     setSearchQuery(val);
     onChangeLocation({
@@ -512,9 +540,31 @@ export const NagaLocationPicker: React.FC<NagaLocationPickerProps> = ({
 
     setShowDropdown(true);
     setIsSearching(true);
+    const q = val.trim().toLowerCase();
+    const partnerMatches: LocationSuggestionItem[] = validPartnerVenues
+      .filter((v) => {
+        const nameMatch = v.name.toLowerCase().includes(q);
+        const addrMatch = (v.address || '').toLowerCase().includes(q);
+        const sportMatch = (v.featured_sports || []).some((s) => s.toLowerCase().includes(q));
+        return nameMatch || addrMatch || sportMatch;
+      })
+      .map((v) => ({
+        id: v.id,
+        title: v.name,
+        subtitle: `${v.address || 'Partner Facility, Naga City'} • SportSync Partner`,
+        coordinates: [v.latitude || NAGA_CITY_CENTER[0], v.longitude || NAGA_CITY_CENTER[1]],
+        isLandmark: true,
+      }));
+
     searchTimeoutRef.current = setTimeout(async () => {
-      const results = await searchNagaLocations(val);
-      setSuggestions(results);
+      const apiAndLandmarkResults = await searchNagaLocations(val);
+      const merged = [...partnerMatches];
+      for (const item of apiAndLandmarkResults) {
+        if (!merged.some((m) => m.title.toLowerCase() === item.title.toLowerCase())) {
+          merged.push(item);
+        }
+      }
+      setSuggestions(merged.slice(0, 7));
       setIsSearching(false);
     }, 300);
   };
@@ -543,6 +593,22 @@ export const NagaLocationPicker: React.FC<NagaLocationPickerProps> = ({
       coordinates: item.coordinates,
       hasPin: true,
       selectedVenueId: item.id,
+    });
+  };
+
+  const handleSelectPartnerVenue = (venue: DbVenue) => {
+    const coords: [number, number] = [
+      venue.latitude || NAGA_CITY_CENTER[0],
+      venue.longitude || NAGA_CITY_CENTER[1],
+    ];
+    if (!flyToAndPin(coords, 16)) return;
+    setSearchQuery(venue.name);
+    setShowDropdown(false);
+    onChangeLocation({
+      locationName: venue.name,
+      coordinates: coords,
+      hasPin: true,
+      selectedVenueId: venue.id,
     });
   };
 
@@ -711,10 +777,39 @@ export const NagaLocationPicker: React.FC<NagaLocationPickerProps> = ({
         )}
       </div>
 
-      {/* Quick-Select Naga Hubs */}
+      {/* Quick-Select Partner Facilities & Naga Hubs */}
       {showQuickHubs && (
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-          {NAGA_SPORTS_VENUES.map((venue) => {
+          {validPartnerVenues.map((venue) => {
+            const active =
+              selectedVenueId === venue.id ||
+              locationName.trim().toLowerCase() === venue.name.trim().toLowerCase();
+            return (
+              <button
+                key={venue.id}
+                type="button"
+                onClick={() => handleSelectPartnerVenue(venue)}
+                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap border transition-all press-scale shrink-0 flex items-center gap-1.5 ${
+                  active
+                    ? 'bg-[#C8FF2E] text-[#0B0F0C] border-[#C8FF2E] font-bold'
+                    : 'bg-[#1C241E] text-[#F4F7F0] border-[#00E599]/30 hover:border-[#C8FF2E]/60'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    active ? 'bg-[#0B0F0C]' : 'bg-[#00E599]'
+                  }`}
+                />
+                <span>{venue.name}</span>
+              </button>
+            );
+          })}
+          {NAGA_SPORTS_VENUES.filter(
+            (landmark) =>
+              !validPartnerVenues.some(
+                (pv) => pv.name.trim().toLowerCase() === landmark.name.trim().toLowerCase()
+              )
+          ).map((venue) => {
             const active = selectedVenueId === venue.id || locationName === venue.name;
             return (
               <button
@@ -797,6 +892,15 @@ export const NagaLocationPicker: React.FC<NagaLocationPickerProps> = ({
           {hasPin ? 'Drag the pin to fine-tune' : 'Tap map to pin'}
         </span>
       </div>
+
+      {/* Partner Facility Inline Preview (when a registered facility is selected) */}
+      {selectedPartnerVenue && (
+        <FacilityInfoCard
+          venue={selectedPartnerVenue}
+          tone="dark"
+          showVenueLink={false}
+        />
+      )}
 
       {/* Optional Location Details */}
       <div>

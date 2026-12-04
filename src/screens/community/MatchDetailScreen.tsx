@@ -30,6 +30,8 @@ import { DeleteGameConfirmationDialog } from '@/components/community/DeleteGameC
 import { shareMatch, copyToClipboard, getMatchShareUrl } from '../../lib/shareUtils';
 import { getUnreadChatNotificationsCount } from '../../lib/notifications';
 import { formatTimeRange12h } from '@/lib/datetime';
+import { useMatchiStore } from '@/lib/store';
+import { FacilityInfoCard } from '@/components/venues/FacilityInfoCard';
 
 interface MatchDetailScreenProps {
   game: CommunityGame | null;
@@ -77,6 +79,7 @@ export const MatchDetailScreen: React.FC<MatchDetailScreenProps> = ({
   unreadCount = 0,
   onSyncRoster,
 }) => {
+  const { venues: storeVenues } = useMatchiStore();
   const [localGame, setLocalGame] = useState<CommunityGame | null>(propGame);
   const game = localGame || propGame;
 
@@ -612,6 +615,29 @@ export const MatchDetailScreen: React.FC<MatchDetailScreenProps> = ({
               </span>
             </div>
           </div>
+
+          {(() => {
+            const matchedVenue =
+              (game.venueId
+                ? storeVenues.find((v) => v.id === game.venueId)
+                : null) ||
+              storeVenues.find(
+                (v) =>
+                  v.name.trim().toLowerCase() ===
+                  (game.locationName || '').trim().toLowerCase()
+              ) ||
+              null;
+
+            if (!matchedVenue && !game.venueSummary) return null;
+            return (
+              <FacilityInfoCard
+                venue={matchedVenue}
+                venueSummary={game.venueSummary}
+                tone="dark"
+                className="mt-2"
+              />
+            );
+          })()}
         </div>
 
         <div className="p-4 rounded-3xl bg-[#141A15] border border-white/5 space-y-3">

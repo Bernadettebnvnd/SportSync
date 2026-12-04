@@ -121,18 +121,44 @@ export interface League {
   }>;
 }
 
+export interface VenuePhotoItem {
+  id: string;
+  url: string;
+  caption?: string | null;
+  sortOrder: number;
+  isCover: boolean;
+}
+
+export interface VenueSummary {
+  id: string;
+  name: string;
+  address?: string;
+  coverPhoto?: string | null;
+  photos: VenuePhotoItem[];
+  description?: string;
+  amenities?: string[];
+  operatingHours?: string;
+  rateInfo?: string;
+  courtRules?: string;
+}
+
 export interface Venue {
   id: string;
   name: string;
   sport: SportType;
   city: string;
   address: string;
+  description?: string;
   surface: string;
   isIndoor: boolean;
   pricePerHour: number;
   rating: number;
   reviewCount: number;
   image: string;
+  images?: string[];
+  photos?: VenuePhotoItem[];
+  rateInfo?: string;
+  courtRules?: string;
   isFavorite?: boolean;
   distanceMiles: number;
   amenities: string[];
@@ -160,6 +186,8 @@ export interface CommunityGame {
   endsAt?: string | null;
   locationName: string;
   locationDetails?: string;
+  venueId?: string;
+  venueSummary?: VenueSummary;
   distance: string;
   hostName: string;
   hostAvatar: AvatarId;

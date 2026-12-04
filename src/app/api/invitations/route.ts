@@ -4,6 +4,8 @@ import { CommunityGame } from '@/mock/types';
 import { createAdminClient, createServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
 import { verifySessionToken, serverGetUser, SanitizedUser, isMissingColumnError, extractMissingColumn } from '@/lib/auth/serverAuth';
 import { isGameExpired } from '@/lib/utils/gameExpiration';
+import { buildVenueSummaryFromDb } from '@/lib/utils/venueDetails';
+import { VenuePhoto } from '@/types';
 import {
   formatManilaDateLabel,
   formatTime12h,
@@ -504,17 +506,38 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    let venueData: { id: string; name?: string | null; address?: string | null; city?: string | null } | null = null;
+    let venueData: any = null;
+    let venuePhotos: VenuePhoto[] = [];
     if (dbSession.venue_id) {
       const { data: v, error: venueErr } = await supabase
         .from('venues')
-        .select('id, name, address, city')
+        .select('id, name, address, city, description, amenities, operating_hours, images, payment_info, rate_info, court_rules')
         .eq('id', dbSession.venue_id)
         .maybeSingle();
-      if (venueErr) {
+
+      if (venueErr && isMissingColumnError(venueErr)) {
+        const { data: fallbackVenue } = await supabase
+          .from('venues')
+          .select('id, name, address, city, description, amenities, operating_hours, images, payment_info')
+          .eq('id', dbSession.venue_id)
+          .maybeSingle();
+        if (fallbackVenue) venueData = fallbackVenue;
+      } else if (venueErr) {
         console.error('[/api/invitations GET] Venue lookup error:', venueErr);
       } else if (v) {
         venueData = v;
+      }
+
+      if (venueData?.id) {
+        const { data: vpRows, error: vpErr } = await supabase
+          .from('venue_photos')
+          .select('*')
+          .eq('venue_id', venueData.id)
+          .order('is_cover', { ascending: false })
+          .order('sort_order', { ascending: true });
+        if (!vpErr && Array.isArray(vpRows)) {
+          venuePhotos = vpRows as VenuePhoto[];
+        }
       }
     }
 
@@ -585,6 +608,11 @@ export async function GET(req: NextRequest) {
       .replace(/\[COORDS:.*?\]/gi, '')
       .trim();
 
+    const venueSummary =
+      venueData && venueData.name !== 'Community / Open Court'
+        ? buildVenueSummaryFromDb(venueData, venuePhotos)
+        : undefined;
+
     const mappedGame: CommunityGame = {
       id: dbSession.id,
       sessionId: dbSession.id,
@@ -599,6 +627,8 @@ export async function GET(req: NextRequest) {
       endsAt: dbSession.ends_at ?? null,
       locationName: resolvedLocation,
       locationDetails: dbSession.location_details || taggedLoc || resolvedLocation,
+      venueId: venueSummary ? venueSummary.id : undefined,
+      venueSummary,
       coordinates: (dbSession as any).coordinates || parsedCoords,
       distance: '0.8 km away',
       hostId: dbSession.host_id ?? undefined,

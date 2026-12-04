@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Star, Heart, MapPin, ShieldCheck, Clock, CheckCircle2 } from 'lucide-react';
+import { Star, Heart, MapPin, ShieldCheck, Clock, Camera, Building2 } from 'lucide-react';
 import { Venue } from '../../mock/types';
 import { APP_CONFIG } from '../../config/appConfig';
 import { SportIcon } from '../../illustrations/SportIcons';
+import { cleanVenueDescription, normalizeVenuePhotos } from '@/lib/utils/venueDetails';
 
 interface VenueCardProps {
   venue: Venue;
@@ -22,6 +23,9 @@ export const VenueCard: React.FC<VenueCardProps> = ({
   // Availability calculation
   const hasSlots = venue.availableSlots && venue.availableSlots.length > 0;
   const isBooked = venue.availableSlots && venue.availableSlots.length === 0;
+  const photos = normalizeVenuePhotos(venue);
+  const coverUrl = photos[0]?.url;
+  const cleanedDescription = cleanVenueDescription(venue.description);
 
   return (
     <div
@@ -30,14 +34,33 @@ export const VenueCard: React.FC<VenueCardProps> = ({
     >
       {/* Photo with Overlay & Badges */}
       <div className={`relative w-full ${variant === 'featured' ? 'h-48' : 'h-40'} rounded-[18px] overflow-hidden bg-[#1C241E]`}>
-        <img
-          src={venue.image}
-          alt={venue.name}
-          loading="lazy"
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-        />
+        {coverUrl ? (
+          <img
+            src={coverUrl}
+            alt={venue.name}
+            loading="lazy"
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-[#0F2419] via-[#132C1E] to-[#1A3D29] px-4 text-center">
+            <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center">
+              <Building2 className="w-5 h-5 text-[#C8FF2E]" />
+            </div>
+            <span className="text-xs font-bold text-[#C8FF2E] truncate max-w-full">
+              {venue.name}
+            </span>
+          </div>
+        )}
         {/* Dark subtle gradient bottom to top for contrast */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/30" />
+
+        {/* Photo count pill when multiple or at least 1 photo exists */}
+        {photos.length > 0 && (
+          <span className="absolute top-2.5 right-14 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-black/55 text-white backdrop-blur-md text-[10px] font-bold">
+            <Camera className="w-3 h-3 text-[#C8FF2E]" />
+            {photos.length}
+          </span>
+        )}
 
         {/* Favorite Heart Button Top Right */}
         <button
@@ -125,6 +148,23 @@ export const VenueCard: React.FC<VenueCardProps> = ({
             <span className="text-[#8B988E]">•</span>
             <span className="text-[#526056] font-medium">{venue.courtsCount} {venue.courtsCount === 1 ? 'court' : 'courts'}</span>
           </p>
+          {cleanedDescription && (
+            <p className="text-[11px] text-[#526056] line-clamp-1 mt-1">
+              {cleanedDescription}
+            </p>
+          )}
+          {venue.amenities && venue.amenities.length > 0 && (
+            <div className="flex items-center gap-1 flex-wrap mt-1.5">
+              {venue.amenities.slice(0, 3).map((amenity) => (
+                <span
+                  key={amenity}
+                  className="px-2 py-0.5 rounded-full bg-white border border-[#DCE2DA] text-[10px] font-semibold text-[#2A342C]"
+                >
+                  {amenity}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Verified Price per hour pill */}

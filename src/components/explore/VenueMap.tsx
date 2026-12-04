@@ -4,6 +4,12 @@ import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import Link from 'next/link';
 import { Venue, DiscoveredFacility } from '@/types';
 import { getSportDisplayName } from '@/lib/utils';
+import {
+  cleanVenueDescription,
+  extractVenueDetails,
+  normalizeVenuePhotos,
+} from '@/lib/utils/venueDetails';
+import { FacilityPhotoGallery } from '@/components/venues/FacilityPhotoGallery';
 import { defaultGeocodingProvider } from '@/lib/maps/provider';
 import {
   MapPin,
@@ -18,6 +24,12 @@ import {
   Star,
   ArrowRight,
   Crosshair,
+  Camera,
+  Building2,
+  Clock,
+  Info,
+  ShieldCheck,
+  Tag,
 } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 import type * as LeafletType from 'leaflet';
@@ -99,6 +111,7 @@ export function VenueMap({
     { type: 'platform'; venue: Venue } | { type: 'discovered'; facility: DiscoveredFacility } | null
   >(null);
   const [activeVenueIndex, setActiveVenueIndex] = useState(0);
+  const [inspectVenueModal, setInspectVenueModal] = useState<Venue | null>(null);
 
   // Search state using OpenStreetMap Nominatim API
   const [searchQuery, setSearchQuery] = useState('');
@@ -905,91 +918,139 @@ export function VenueMap({
       {!singleVenueMode && activeItem && (
         <div className="absolute bottom-2.5 left-2.5 right-2.5 z-20">
           <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-[#E8E5DF] shadow-lg p-3 sm:p-4 max-w-xl mx-auto transition-all">
-            {activeItem.type === 'platform' ? (
-              <div className="flex items-center justify-between gap-3">
-                {/* Venue thumbnail */}
-                {activeItem.venue.images && activeItem.venue.images[0] && (
-                  <img
-                    src={activeItem.venue.images[0]}
-                    alt={activeItem.venue.name}
-                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover shrink-0 border border-[#E8E5DF]"
-                  />
-                )}
+            {activeItem.type === 'platform' ? (() => {
+              const platformPhotos = normalizeVenuePhotos(activeItem.venue);
+              const coverPhoto = platformPhotos[0]?.url;
+              const venueDetails = extractVenueDetails(activeItem.venue);
+              const amenities = Array.isArray(activeItem.venue.amenities) ? activeItem.venue.amenities : [];
 
-                {/* Court Details */}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] font-extrabold text-[#2D724E] bg-[#EBF4EE] px-2 py-0.5 rounded-md">
-                      {getSportDisplayName(activeItem.venue.featured_sports[0] || 'badminton')}
-                    </span>
-                    <span className="text-[10px] font-bold text-[#1E4A32] bg-[#E9C46A]/20 px-1.5 py-0.5 rounded-md">
-                      Available on SportSync
-                    </span>
-                    {typeof activeItem.venue.rating === 'number' && activeItem.venue.review_count > 0 ? (
-                      <div className="flex items-center gap-0.5 text-[10px] font-bold text-[#C87D43] ml-auto">
-                        <Star className="w-3 h-3 fill-[#E9C46A] text-[#E9C46A]" />
-                        <span>{activeItem.venue.rating.toFixed(1)}</span>
-                      </div>
+              return (
+                <div className="flex items-start justify-between gap-3">
+                  {/* Venue thumbnail */}
+                  <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden shrink-0 border border-[#E8E5DF] bg-[#132C1E] flex items-center justify-center">
+                    {coverPhoto ? (
+                      <img
+                        src={coverPhoto}
+                        alt={activeItem.venue.name}
+                        className="w-full h-full object-cover"
+                      />
                     ) : (
-                      <span className="text-[10px] font-bold text-[#2D724E] ml-auto">Verified</span>
+                      <Building2 className="w-6 h-6 text-[#C8FF2E]" />
+                    )}
+                    {platformPhotos.length > 0 && (
+                      <span className="absolute bottom-1 right-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-black/75 text-white text-[9px] font-bold">
+                        <Camera className="w-2.5 h-2.5 text-[#C8FF2E]" />
+                        {platformPhotos.length}
+                      </span>
                     )}
                   </div>
 
-                  <h4 className="text-xs sm:text-sm font-black text-[#1A241E] truncate mt-1">
-                    {activeItem.venue.name}
-                  </h4>
-                  <p className="text-[10px] sm:text-[11px] text-[#65756B] truncate flex items-center gap-1">
-                    <MapPin className="w-3 h-3 text-[#2D724E] shrink-0" />
-                    <span>{activeItem.venue.address}</span>
-                  </p>
+                  {/* Court Details */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[10px] font-extrabold text-[#2D724E] bg-[#EBF4EE] px-2 py-0.5 rounded-md">
+                        {getSportDisplayName(activeItem.venue.featured_sports[0] || 'badminton')}
+                      </span>
+                      <span className="text-[10px] font-bold text-[#1E4A32] bg-[#E9C46A]/20 px-1.5 py-0.5 rounded-md">
+                        Available on SportSync
+                      </span>
+                      {typeof activeItem.venue.rating === 'number' && activeItem.venue.review_count > 0 ? (
+                        <div className="flex items-center gap-0.5 text-[10px] font-bold text-[#C87D43] ml-auto">
+                          <Star className="w-3 h-3 fill-[#E9C46A] text-[#E9C46A]" />
+                          <span>{activeItem.venue.rating.toFixed(1)}</span>
+                        </div>
+                      ) : (
+                        <span className="text-[10px] font-bold text-[#2D724E] ml-auto">Verified</span>
+                      )}
+                    </div>
 
-                  {/* Actions */}
-                  <div className="flex items-center gap-2 mt-2">
-                    <Link
-                      href={`/venues/${activeItem.venue.id}`}
-                      className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-[#2D724E] hover:bg-[#1E4A32] text-white text-xs font-black shadow-sm transition-all"
-                    >
-                      <span>Book</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </Link>
-                    <a
-                      href={`https://www.openstreetmap.org/?mlat=${activeItem.venue.latitude}&mlon=${activeItem.venue.longitude}#map=16/${activeItem.venue.latitude}/${activeItem.venue.longitude}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white border border-[#E8E5DF] text-[11px] font-bold text-[#2D724E] hover:bg-[#FAF8F5]"
-                    >
-                      <Navigation className="w-3 h-3" />
-                      <span className="hidden sm:inline">OSM</span>
-                    </a>
-
-                    {/* Carousel Stepper */}
-                    {venues.length > 1 && (
-                      <div className="flex items-center gap-1 ml-auto">
-                        <button
-                          type="button"
-                          onClick={handlePrevVenue}
-                          className="p-1 rounded-lg bg-[#FAF8F5] border border-[#E8E5DF] text-[#1A241E] hover:bg-[#E8E5DF]"
-                          title="Previous court"
-                        >
-                          <ChevronLeft className="w-3.5 h-3.5" />
-                        </button>
-                        <span className="text-[10px] font-mono text-[#65756B]">
-                          {activeVenueIndex + 1}/{venues.length}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={handleNextVenue}
-                          className="p-1 rounded-lg bg-[#FAF8F5] border border-[#E8E5DF] text-[#1A241E] hover:bg-[#E8E5DF]"
-                          title="Next court"
-                        >
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
+                    <h4 className="text-xs sm:text-sm font-black text-[#1A241E] truncate mt-1">
+                      {activeItem.venue.name}
+                    </h4>
+                    <p className="text-[10px] sm:text-[11px] text-[#65756B] truncate flex items-center gap-1">
+                      <MapPin className="w-3 h-3 text-[#2D724E] shrink-0" />
+                      <span>{activeItem.venue.address}</span>
+                    </p>
+                    {venueDetails.description && (
+                      <p className="text-[10px] text-[#4B5563] line-clamp-1 mt-0.5">
+                        {cleanVenueDescription(venueDetails.description)}
+                      </p>
+                    )}
+                    {(venueDetails.operatingHours || amenities.length > 0) && (
+                      <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                        {venueDetails.operatingHours && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#4B5563]">
+                            <Clock className="w-2.5 h-2.5 text-[#2D724E]" />
+                            <span className="truncate max-w-[140px]">{venueDetails.operatingHours}</span>
+                          </span>
+                        )}
+                        {amenities.slice(0, 2).map((a) => (
+                          <span
+                            key={a}
+                            className="px-1.5 py-0.5 rounded bg-[#FAF8F5] border border-[#E8E5DF] text-[9px] font-semibold text-[#1A241E]"
+                          >
+                            {a}
+                          </span>
+                        ))}
                       </div>
                     )}
+
+                    {/* Actions */}
+                    <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                      <Link
+                        href={`/venues/${activeItem.venue.id}`}
+                        className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-[#2D724E] hover:bg-[#1E4A32] text-white text-xs font-black shadow-sm transition-all"
+                      >
+                        <span>Book</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setInspectVenueModal(activeItem.venue)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#EBF4EE] hover:bg-[#DCECE1] text-[11px] font-bold text-[#1E4A32]"
+                      >
+                        <Info className="w-3 h-3" />
+                        <span>Photos &amp; Info</span>
+                      </button>
+                      <a
+                        href={`https://www.openstreetmap.org/?mlat=${activeItem.venue.latitude}&mlon=${activeItem.venue.longitude}#map=16/${activeItem.venue.latitude}/${activeItem.venue.longitude}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white border border-[#E8E5DF] text-[11px] font-bold text-[#2D724E] hover:bg-[#FAF8F5]"
+                      >
+                        <Navigation className="w-3 h-3" />
+                        <span className="hidden sm:inline">OSM</span>
+                      </a>
+
+                      {/* Carousel Stepper */}
+                      {venues.length > 1 && (
+                        <div className="flex items-center gap-1 ml-auto">
+                          <button
+                            type="button"
+                            onClick={handlePrevVenue}
+                            className="p-1 rounded-lg bg-[#FAF8F5] border border-[#E8E5DF] text-[#1A241E] hover:bg-[#E8E5DF]"
+                            title="Previous court"
+                          >
+                            <ChevronLeft className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="text-[10px] font-mono text-[#65756B]">
+                            {activeVenueIndex + 1}/{venues.length}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleNextVenue}
+                            className="p-1 rounded-lg bg-[#FAF8F5] border border-[#E8E5DF] text-[#1A241E] hover:bg-[#E8E5DF]"
+                            title="Next court"
+                          >
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ) : (
+              );
+            })() : (
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -1053,6 +1114,117 @@ export function VenueMap({
           </p>
         </div>
       )}
+
+      {/* Facility Photos & Info Modal */}
+      {inspectVenueModal && (() => {
+        const modalDetails = extractVenueDetails(inspectVenueModal);
+        const modalAmenities = Array.isArray(inspectVenueModal.amenities) ? inspectVenueModal.amenities : [];
+        return (
+          <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
+            <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-white text-[#1A1A1A] border border-[#E8E5DF] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
+              <div className="px-4 py-3.5 border-b border-[#E8E5DF] bg-[#FAF8F5] flex items-center justify-between gap-3 shrink-0">
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-black text-[#1A241E] truncate">
+                    {inspectVenueModal.name}
+                  </h3>
+                  <p className="text-xs text-[#65756B] truncate">
+                    {inspectVenueModal.address}, {inspectVenueModal.city || 'Naga City'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setInspectVenueModal(null)}
+                  className="min-h-[44px] min-w-[44px] rounded-full hover:bg-[#E8E5DF] flex items-center justify-center text-[#1A241E] shrink-0"
+                  aria-label="Close modal"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-4 overflow-y-auto space-y-4">
+                <FacilityPhotoGallery
+                  venueName={inspectVenueModal.name}
+                  photos={inspectVenueModal.photos}
+                  images={inspectVenueModal.images}
+                />
+
+                {modalDetails.description && (
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#2D724E] block">
+                      About This Facility
+                    </span>
+                    <p className="text-xs text-[#4B5563] leading-relaxed">
+                      {modalDetails.description}
+                    </p>
+                  </div>
+                )}
+
+                {modalDetails.operatingHours && (
+                  <div className="flex items-center gap-2 text-xs text-[#1A241E] font-semibold">
+                    <Clock className="w-4 h-4 text-[#2D724E] shrink-0" />
+                    <span>{modalDetails.operatingHours}</span>
+                  </div>
+                )}
+
+                {modalAmenities.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#2D724E] block">
+                      Amenities
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {modalAmenities.map((amenity) => (
+                        <span
+                          key={amenity}
+                          className="px-2.5 py-1 rounded-lg bg-[#FAF8F5] border border-[#E8E5DF] text-xs font-semibold text-[#1A241E]"
+                        >
+                          {amenity}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {modalDetails.rateInfo && (
+                  <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E8E5DF] space-y-1">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#2D724E]">
+                      <Tag className="w-3.5 h-3.5" />
+                      <span>Rate &amp; Booking Notes</span>
+                    </div>
+                    <p className="text-xs text-[#4B5563] whitespace-pre-line">{modalDetails.rateInfo}</p>
+                  </div>
+                )}
+
+                {modalDetails.courtRules && (
+                  <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E8E5DF] space-y-1">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#2D724E]">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>House Rules</span>
+                    </div>
+                    <p className="text-xs text-[#4B5563] whitespace-pre-line">{modalDetails.courtRules}</p>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-4 border-t border-[#E8E5DF] bg-[#FAF8F5] flex items-center justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setInspectVenueModal(null)}
+                  className="min-h-[44px] px-4 rounded-xl border border-[#E8E5DF] bg-white text-xs font-bold text-[#1A241E]"
+                >
+                  Close
+                </button>
+                <Link
+                  href={`/venues/${inspectVenueModal.id}`}
+                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-5 rounded-xl bg-[#2D724E] hover:bg-[#1E4A32] text-white text-xs font-black"
+                >
+                  <span>View Courts &amp; Book</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

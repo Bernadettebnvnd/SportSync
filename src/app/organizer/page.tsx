@@ -8,10 +8,17 @@ import { useMatchiStore } from '@/lib/store';
 import { ReceiptReviewModal } from '@/components/payments/ReceiptReviewModal';
 import { ScoreModal } from '@/components/queue/ScoreModal';
 import { OwnerOnboardingModal } from '@/components/onboarding/OwnerOnboardingModal';
+import { FacilityPhotosManager } from '@/components/organizer/FacilityPhotosManager';
 import { SportSyncBrandLogo } from '@/components/ui/SportSyncBrandLogo';
 import { useTheme } from '@/lib/theme';
 import { getLocalStoredVenues } from '@/lib/services/venues';
-import { Venue, Payment, Match, EmptyCourtOpportunity, SportType, Court, Booking } from '@/types';
+import {
+  FACILITY_AMENITY_OPTIONS,
+  cleanVenueDescription,
+  extractVenueDetails,
+  formatOperatingHours,
+} from '@/lib/utils/venueDetails';
+import { Venue, Payment, Match, EmptyCourtOpportunity, SportType, Court, Booking, VenuePhoto } from '@/types';
 import { addNotification } from '@/lib/notifications';
 import { formatTime12h, formatTimeRange12h } from '@/lib/datetime';
 import {
@@ -324,22 +331,44 @@ function OrganizerDashboardContent() {
   const [editHours, setEditHours] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editSports, setEditSports] = useState<SportType[]>([]);
+  const [editAmenities, setEditAmenities] = useState<string[]>([]);
+  const [customAmenityInput, setCustomAmenityInput] = useState('');
+  const [editRateInfo, setEditRateInfo] = useState('');
+  const [editCourtRules, setEditCourtRules] = useState('');
+  const [editProfileError, setEditProfileError] = useState<string | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const openEditProfile = () => {
     if (!primaryVenue) return;
+    const details = extractVenueDetails(primaryVenue);
     setEditFacilityName(primaryVenue.name);
-    setEditDescription(primaryVenue.description || '');
+    setEditDescription(details.description);
     setEditAddress(primaryVenue.address || '');
     setEditCity(primaryVenue.city || '');
-    setEditHours(
-      primaryVenue.operating_hours && typeof primaryVenue.operating_hours === 'object'
-        ? String(Object.values(primaryVenue.operating_hours)[0] || '')
-        : ''
-    );
+    setEditHours(details.operatingHours);
     setEditPhone((primaryVenue.payment_info as any)?.gcash_number || currentUser.phone || '');
     setEditSports(primaryVenue.featured_sports || ['pickleball']);
+    setEditAmenities(Array.isArray(primaryVenue.amenities) ? primaryVenue.amenities : []);
+    setCustomAmenityInput('');
+    setEditRateInfo(details.rateInfo);
+    setEditCourtRules(details.courtRules);
+    setEditProfileError(null);
     setIsEditProfileOpen(true);
+  };
+
+  const toggleEditAmenity = (amenity: string) => {
+    setEditAmenities((prev) =>
+      prev.includes(amenity) ? prev.filter((a) => a !== amenity) : [...prev, amenity]
+    );
+  };
+
+  const handleAddCustomAmenity = () => {
+    const trimmed = customAmenityInput.trim();
+    if (!trimmed) return;
+    if (!editAmenities.some((a) => a.toLowerCase() === trimmed.toLowerCase())) {
+      setEditAmenities((prev) => [...prev, trimmed]);
+    }
+    setCustomAmenityInput('');
   };
 
   const toggleEditSport = (sport: SportType) => {
@@ -356,24 +385,31 @@ function OrganizerDashboardContent() {
     e.preventDefault();
     if (!primaryVenue || !editFacilityName.trim()) return;
     setIsSavingProfile(true);
+    setEditProfileError(null);
     try {
       await updateVenueProfile(primaryVenue.id, {
         name: editFacilityName.trim(),
         description: editDescription.trim(),
         address: editAddress.trim(),
         city: editCity.trim(),
-        operating_hours: { mon_sun: editHours },
+        operating_hours: editHours.trim() ? { mon_sun: editHours.trim() } : primaryVenue.operating_hours,
         featured_sports: editSports,
+        amenities: editAmenities,
+        rate_info: editRateInfo.trim() || null,
+        court_rules: editCourtRules.trim() || null,
         payment_info: {
           ...(primaryVenue.payment_info || {}),
           accepts_cash: true,
           gcash_number: editPhone.trim(),
         },
       });
+      await refreshVenues();
       setIsEditProfileOpen(false);
       setMonetizeSuccessMessage(`Facility profile "${editFacilityName.trim()}" saved and synchronized with database!`);
       setTimeout(() => setMonetizeSuccessMessage(null), 4000);
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to update facility profile.';
+      setEditProfileError(msg);
       console.error('Failed to update facility profile:', err);
     } finally {
       setIsSavingProfile(false);
@@ -2686,10 +2722,13 @@ function OrganizerDashboardContent() {
                 <h2 className="text-xl sm:text-2xl font-black text-[#1A241E]">
                   {primaryVenue.name}
                 </h2>
-                <p className="text-xs text-[#65756B] mt-0.5">{primaryVenue.description}</p>
+                <p className="text-xs text-[#65756B] mt-1 leading-relaxed">
+                  {cleanVenueDescription(primaryVenue.description) ||
+                    'Add a helpful facility description so players know what to expect before booking.'}
+                </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={openEditProfile}
@@ -2726,9 +2765,12 @@ function OrganizerDashboardContent() {
                   Operating Hours
                 </span>
                 <p className="text-[#1A241E] font-medium">
-                  {primaryVenue.operating_hours && typeof primaryVenue.operating_hours === 'object'
-                    ? formatTimeRange12h(String(Object.values(primaryVenue.operating_hours)[0])) || 'Monday – Sunday: 6:00 AM – 11:00 PM'
-                    : 'Monday – Sunday: 6:00 AM – 11:00 PM'}
+                  {(() => {
+                    const rawHours = formatOperatingHours(primaryVenue.operating_hours);
+                    return rawHours
+                      ? formatTimeRange12h(rawHours) || rawHours
+                      : 'Monday – Sunday: 6:00 AM – 11:00 PM';
+                  })()}
                 </p>
                 <p className="text-[#65756B]">Online court booking open 24/7 on SportSync.</p>
               </div>
@@ -2758,6 +2800,62 @@ function OrganizerDashboardContent() {
                 </p>
                 <p className="text-[#65756B]">Cash accepted at venue counter &bull; Automated voucher verification.</p>
               </div>
+
+              <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E5DF] space-y-2 md:col-span-2">
+                <span className="font-bold text-[#1A241E] uppercase text-[10px] tracking-wider block">
+                  Facility Amenities
+                </span>
+                {Array.isArray(primaryVenue.amenities) && primaryVenue.amenities.length > 0 ? (
+                  <div className="flex gap-1.5 flex-wrap pt-1">
+                    {primaryVenue.amenities.map((amenity) => (
+                      <span
+                        key={amenity}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-[#E8E5DF] text-[11px] font-semibold text-[#1A241E]"
+                      >
+                        {amenity}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[#65756B]">No amenities listed yet — click Edit Facility Profile to select perks (parking, showers, LED lighting, etc.).</p>
+                )}
+              </div>
+
+              {(() => {
+                const venueDetails = extractVenueDetails(primaryVenue);
+                return (
+                  <>
+                    <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E5DF] space-y-1.5">
+                      <span className="font-bold text-[#1A241E] uppercase text-[10px] tracking-wider block">
+                        Rate &amp; Booking Notes
+                      </span>
+                      <p className="text-[#1A241E] font-medium whitespace-pre-line">
+                        {venueDetails.rateInfo || 'No rate/booking notes configured yet.'}
+                      </p>
+                    </div>
+                    <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E5DF] space-y-1.5">
+                      <span className="font-bold text-[#1A241E] uppercase text-[10px] tracking-wider block">
+                        Court / House Rules
+                      </span>
+                      <p className="text-[#1A241E] font-medium whitespace-pre-line">
+                        {venueDetails.courtRules || 'No house rules listed yet.'}
+                      </p>
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+
+            {/* Facility Photos Management */}
+            <div className="pt-5 border-t border-[#E8E5DF]">
+              <FacilityPhotosManager
+                venueId={primaryVenue.id}
+                venueName={primaryVenue.name}
+                initialPhotos={(primaryVenue.photos as VenuePhoto[] | undefined) || []}
+                onPhotosChange={() => {
+                  void refreshVenues();
+                }}
+              />
             </div>
 
             {/* Actions */}
@@ -2813,6 +2911,11 @@ function OrganizerDashboardContent() {
 
                 {/* Form Body */}
                 <form onSubmit={handleSaveProfile} className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
+                  {editProfileError && (
+                    <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+                      {editProfileError}
+                    </div>
+                  )}
                   <div>
                     <label className="text-[11px] font-black text-black block mb-1">Facility Name</label>
                     <input
@@ -2873,14 +2976,100 @@ function OrganizerDashboardContent() {
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-black text-black block mb-1">Short Description</label>
+                    <label className="text-[11px] font-black text-black block mb-1">Facility Description</label>
                     <textarea
                       rows={3}
                       value={editDescription}
                       onChange={(e) => setEditDescription(e.target.value)}
-                      placeholder="Mention flooring surface quality, air conditioning, parking, racket stringing, etc..."
+                      placeholder="Describe court flooring quality, ceiling height, ventilation/aircon, parking, pro shop, and landmarks in Naga City..."
                       className="w-full px-3.5 py-2.5 rounded-xl border border-[#E8E5DF] bg-white text-xs font-semibold text-black placeholder:text-gray-400 focus:border-[#2D724E] focus:ring-1 focus:ring-[#2D724E] focus:outline-none resize-none transition-all"
                     />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-black text-black block mb-1.5">
+                      Amenities &amp; Facility Perks
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {FACILITY_AMENITY_OPTIONS.map((amenity) => {
+                        const selected = editAmenities.includes(amenity);
+                        return (
+                          <button
+                            key={amenity}
+                            type="button"
+                            onClick={() => toggleEditAmenity(amenity)}
+                            className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all border ${
+                              selected
+                                ? 'bg-[#2D724E] text-white border-[#2D724E] shadow-xs'
+                                : 'bg-white border-[#E8E5DF] text-black hover:border-[#2D724E]'
+                            }`}
+                          >
+                            {selected ? `✓ ${amenity}` : amenity}
+                          </button>
+                        );
+                      })}
+                      {editAmenities
+                        .filter((a) => !FACILITY_AMENITY_OPTIONS.includes(a))
+                        .map((custom) => (
+                          <button
+                            key={custom}
+                            type="button"
+                            onClick={() => toggleEditAmenity(custom)}
+                            className="px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all border bg-[#2D724E] text-white border-[#2D724E] shadow-xs"
+                          >
+                            ✓ {custom} ×
+                          </button>
+                        ))}
+                    </div>
+                    <div className="flex items-center gap-2 mt-2">
+                      <input
+                        type="text"
+                        value={customAmenityInput}
+                        onChange={(e) => setCustomAmenityInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddCustomAmenity();
+                          }
+                        }}
+                        placeholder="Add custom amenity (e.g. Ball Machine)"
+                        className="flex-1 px-3 py-2 min-h-[40px] rounded-xl border border-[#E8E5DF] bg-white text-xs font-semibold text-black placeholder:text-gray-400 focus:border-[#2D724E] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddCustomAmenity}
+                        className="px-3 py-2 min-h-[40px] rounded-xl border border-[#E8E5DF] bg-[#FAF8F5] hover:bg-[#F0EFE9] text-xs font-bold text-black shrink-0"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-black text-black block mb-1">
+                        Rate &amp; Booking Notes
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={editRateInfo}
+                        onChange={(e) => setEditRateInfo(e.target.value)}
+                        placeholder="e.g. Off-peak ₱300/hr (6AM-4PM) · Peak ₱450/hr · Equipment rental available at counter"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#E8E5DF] bg-white text-xs font-semibold text-black placeholder:text-gray-400 focus:border-[#2D724E] focus:ring-1 focus:ring-[#2D724E] focus:outline-none resize-none transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-black text-black block mb-1">
+                        Court / House Rules
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={editCourtRules}
+                        onChange={(e) => setEditCourtRules(e.target.value)}
+                        placeholder="e.g. Non-marking court shoes required · No food on courts · Arrive 10 mins before slot"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#E8E5DF] bg-white text-xs font-semibold text-black placeholder:text-gray-400 focus:border-[#2D724E] focus:ring-1 focus:ring-[#2D724E] focus:outline-none resize-none transition-all"
+                      />
+                    </div>
                   </div>
 
                   <div>

@@ -37,6 +37,7 @@ import {
 } from '../../components/community/NagaLocationPicker';
 import { APP_CONFIG } from '../../config/appConfig';
 import { copyToClipboard, shareMatch } from '../../lib/shareUtils';
+import { useMatchiStore } from '@/lib/store';
 import {
   MAX_BOOKING_HORIZON_DAYS,
   formatManilaDateLabel,
@@ -146,6 +147,7 @@ export const CreateMatchWizardScreen: React.FC<CreateMatchWizardScreenProps> = (
   onFinish,
   onMatchCreated,
 }) => {
+  const { venues: storeVenues } = useMatchiStore();
   const smartDefault = useMemo(() => getSmartDefaultKickoff(), []);
   const todayISO = getManilaTodayISO();
   const tomorrowISO = getManilaTomorrowISO();
@@ -1147,6 +1149,7 @@ export const CreateMatchWizardScreen: React.FC<CreateMatchWizardScreenProps> = (
               hasPin={hasPin}
               selectedVenueId={selectedVenueId}
               showQuickHubs={true}
+              partnerVenues={storeVenues}
               onChangeLocation={(update) => {
                 setLocationName(update.locationName);
                 setCoordinates(update.coordinates);

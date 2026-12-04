@@ -18,6 +18,7 @@ import { updatePlayerProfile } from './services/auth';
 import { markSessionDeleted } from './services/sessions';
 import { addNotification, resetNotificationCache, broadcastNotification } from './notifications';
 import { isGameExpired, isSessionExpired, filterActiveGames } from './utils/gameExpiration';
+import { buildVenueSummaryFromDb, extractVenueDetails, normalizeVenuePhotos } from './utils/venueDetails';
 import {
   formatManilaDateLabel,
   formatTime12h,
@@ -809,9 +810,16 @@ export function useSportSyncBridge() {
               .replace(/\[COORDS:.*?\]/gi, '')
               .trim();
 
+            const matchVenue = matchSession.venue_id
+              ? store.venues.find((v) => v.id === matchSession.venue_id && v.name !== 'Community / Open Court')
+              : undefined;
+            const resolvedVenueSummary = g.venueSummary || (matchVenue ? buildVenueSummaryFromDb(matchVenue) : undefined);
+
             return {
               ...g,
               notes: g.notes || cleanSessionNotes,
+              venueId: g.venueId || resolvedVenueSummary?.id,
+              venueSummary: resolvedVenueSummary,
               hostName: resolvedHostName,
               hostAvatar: resolvedHostAvatar,
               hostId: matchSession.host_id || g.hostId,
@@ -921,6 +929,9 @@ export function useSportSyncBridge() {
             .replace(/\[COORDS:.*?\]/gi, '')
             .trim();
 
+          const validAddedVenue = venue && venue.name !== 'Community / Open Court' ? venue : undefined;
+          const addedVenueSummary = validAddedVenue ? buildVenueSummaryFromDb(validAddedVenue) : undefined;
+
           added.push({
             id: s.id,
             sessionId: s.id,
@@ -935,6 +946,8 @@ export function useSportSyncBridge() {
             endsAt: s.ends_at ?? null,
             locationName: resolvedLoc,
             locationDetails: cleanDetails || cleanTagged || resolvedLoc,
+            venueId: addedVenueSummary?.id,
+            venueSummary: addedVenueSummary,
             coordinates: (s as any).coordinates || parsedCoords,
             distance: '0.9 km away',
             hostId: isUserHost ? userProfile.id : s.host_id,
@@ -1624,6 +1637,9 @@ export function useSportSyncBridge() {
                   if (prevG.spotsTotal !== nextG.spotsTotal || prevG.spotsJoined !== nextG.spotsJoined) return false;
                   if (prevG.pricePerPlayer !== nextG.pricePerPlayer) return false;
                   if (prevG.notes !== nextG.notes) return false;
+                  if (prevG.venueSummary?.coverPhoto !== nextG.venueSummary?.coverPhoto) return false;
+                  if ((prevG.venueSummary?.photos?.length || 0) !== (nextG.venueSummary?.photos?.length || 0)) return false;
+                  if (prevG.venueSummary?.description !== nextG.venueSummary?.description) return false;
                   const pMem = prevG.members || [];
                   const nMem = nextG.members || [];
                   if (pMem.length !== nMem.length) return false;
@@ -1946,26 +1962,37 @@ export function useSportSyncBridge() {
         computedDistance = 1.4;
       }
 
+      const normalizedPhotos = normalizeVenuePhotos({
+        photos: dbV.photos,
+        images: dbV.images,
+      });
+      const details = extractVenueDetails(dbV);
+
       return {
         id: dbV.id,
         name: dbV.name,
         sport: primarySport,
         city: dbV.city || 'Naga City',
         address: dbV.address,
+        description: details.description,
         surface: primaryCourt?.floor_type || 'Competition Surface',
         isIndoor: primaryCourt?.is_indoor ?? true,
         pricePerHour: calculatedPrice,
-        rating: dbV.rating || 4.9,
-        reviewCount: dbV.review_count || 32,
-        image: dbV.images?.[0] || 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&w=1200&q=80',
+        rating: dbV.rating || 0,
+        reviewCount: dbV.review_count || 0,
+        image: normalizedPhotos[0]?.url || '',
+        images: normalizedPhotos.map((p) => p.url),
+        photos: normalizedPhotos,
+        rateInfo: details.rateInfo || undefined,
+        courtRules: details.courtRules || undefined,
         distanceMiles: computedDistance,
-        amenities: dbV.amenities || ['Air Conditioning', 'Free Parking', 'Shower Rooms', 'Pro Shop'],
+        amenities: dbV.amenities || [],
         courtsCount: dbV.courts?.length || 0,
         availableSlots: ['08:00', '10:00', '14:00', '16:00', '18:00', '20:00'],
         isFavorite: favoriteVenueIds.includes(dbV.id),
         courts: dbV.courts || [],
-        operatingHours: opHoursStr,
-        phone: (dbV.payment_info as any)?.gcash_number || '0917-888-SYNC',
+        operatingHours: details.operatingHours || opHoursStr,
+        phone: (dbV.payment_info as any)?.gcash_number || '',
         featuredSports: allSportsForVenue,
         isVerified: dbV.is_verified ?? true,
         latitude: dbV.latitude,

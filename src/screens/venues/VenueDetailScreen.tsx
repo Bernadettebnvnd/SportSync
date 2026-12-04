@@ -14,13 +14,19 @@ import {
   Phone,
   Calendar,
   Layers,
-  CircleDot,
+  Info,
+  Tag,
 } from 'lucide-react';
 import { Venue } from '../../mock/types';
 import { Button } from '../../design-system/components/Button';
 import { APP_CONFIG } from '../../config/appConfig';
 import { SportIcon } from '../../illustrations/SportIcons';
 import { copyToClipboard } from '../../lib/shareUtils';
+import { FacilityPhotoGallery } from '@/components/venues/FacilityPhotoGallery';
+import {
+  cleanVenueDescription,
+  extractVenueDetails,
+} from '@/lib/utils/venueDetails';
 
 interface VenueDetailScreenProps {
   venue: Venue;
@@ -34,7 +40,6 @@ export const VenueDetailScreen: React.FC<VenueDetailScreenProps> = ({
   onBookNow,
 }) => {
   const [isFav, setIsFav] = useState(venue?.isFavorite ?? false);
-  const [photoIndex, setPhotoIndex] = useState(0);
   const [selectedSlot, setSelectedSlot] = useState<string>(venue?.availableSlots?.[0] || '10:00');
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -59,11 +64,11 @@ export const VenueDetailScreen: React.FC<VenueDetailScreenProps> = ({
     );
   }
 
-  const gallery = [
-    venue.image,
-    'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=800&q=80',
-  ];
+  const venueDetails = extractVenueDetails({
+    description: venue.description,
+    rate_info: venue.rateInfo,
+    court_rules: venue.courtRules,
+  });
 
   const hasSlots = venue.availableSlots && venue.availableSlots.length > 0;
   const opHours = venue.operatingHours || '06:00 AM – 11:00 PM Daily';
@@ -85,21 +90,13 @@ export const VenueDetailScreen: React.FC<VenueDetailScreenProps> = ({
         </div>
       )}
 
-      {/* 1. Photo Carousel with Parallax Feel & Gradient Overlay */}
-      <div className="relative w-full h-72 overflow-hidden bg-[#1C241E]">
-        <img
-          src={gallery[photoIndex]}
-          alt={venue.name}
-          className="w-full h-full object-cover transition-all duration-300"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F0C] via-transparent to-black/50 pointer-events-none" />
-
-        {/* Top Floating Controls */}
-        <div className="absolute top-4 inset-x-5 z-20 flex items-center justify-between">
+      {/* 1. Interactive Facility Photo Gallery + Floating Top Controls */}
+      <div className="relative w-full px-3 pt-3">
+        <div className="flex items-center justify-between mb-3">
           <button
             onClick={onBack}
             aria-label="Back to court list"
-            className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md text-white flex items-center justify-center hover:bg-black/70 press-scale"
+            className="min-w-[44px] min-h-[44px] rounded-full bg-[#1C241E] border border-white/10 text-white flex items-center justify-center hover:bg-[#253027] press-scale"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -109,15 +106,15 @@ export const VenueDetailScreen: React.FC<VenueDetailScreenProps> = ({
               onClick={handleShareVenue}
               aria-label="Share venue"
               title="Share venue"
-              className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md text-[#C8FF2E] flex items-center justify-center hover:bg-black/70 transition-all press-scale"
+              className="min-w-[44px] min-h-[44px] rounded-full bg-[#1C241E] border border-white/10 text-[#C8FF2E] flex items-center justify-center hover:bg-[#253027] transition-all press-scale"
             >
               <Share2 className="w-4 h-4" />
             </button>
             <button
               onClick={() => setIsFav(!isFav)}
               aria-label={isFav ? 'Remove favorite' : 'Add favorite'}
-              className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center transition-all press-scale ${
-                isFav ? 'bg-[#FF8FC7] text-[#0B0F0C]' : 'bg-black/50 text-white hover:bg-black/70'
+              className={`min-w-[44px] min-h-[44px] rounded-full border border-white/10 flex items-center justify-center transition-all press-scale ${
+                isFav ? 'bg-[#FF8FC7] text-[#0B0F0C]' : 'bg-[#1C241E] text-white hover:bg-[#253027]'
               }`}
             >
               <Heart className="w-5 h-5" fill={isFav ? '#0B0F0C' : 'none'} />
@@ -125,18 +122,13 @@ export const VenueDetailScreen: React.FC<VenueDetailScreenProps> = ({
           </div>
         </div>
 
-        {/* Photo Carousel Pagination Dots */}
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5">
-          {gallery.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => setPhotoIndex(i)}
-              className={`transition-all ${
-                i === photoIndex ? 'w-6 h-1.5 rounded-full bg-[#C8FF2E]' : 'w-1.5 h-1.5 rounded-full bg-white/40'
-              }`}
-            />
-          ))}
-        </div>
+        <FacilityPhotoGallery
+          venueName={venue.name}
+          photos={venue.photos}
+          images={venue.images}
+          image={venue.image}
+          aspectClassName="aspect-[16/10] max-h-[300px]"
+        />
       </div>
 
       <div className="px-5 pt-4 space-y-6">
@@ -301,18 +293,58 @@ export const VenueDetailScreen: React.FC<VenueDetailScreenProps> = ({
             <span className="text-[10px] uppercase font-bold text-[#A5B0A6] tracking-wider block mb-2">
               Facility Amenities
             </span>
-            <div className="flex flex-wrap gap-1.5">
-              {venue.amenities.map((am) => (
-                <span
-                  key={am}
-                  className="px-2.5 py-1 rounded-full bg-[#1C241E] text-[11px] text-[#F4F7F0] border border-white/5 flex items-center gap-1"
-                >
-                  <Check className="w-3 h-3 text-[#C8FF2E]" />
-                  {am}
-                </span>
-              ))}
-            </div>
+            {venue.amenities && venue.amenities.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {venue.amenities.map((am) => (
+                  <span
+                    key={am}
+                    className="px-2.5 py-1 rounded-full bg-[#1C241E] text-[11px] text-[#F4F7F0] border border-white/5 flex items-center gap-1"
+                  >
+                    <Check className="w-3 h-3 text-[#C8FF2E]" />
+                    {am}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[#A5B0A6]">Standard facility amenities provided.</p>
+            )}
           </div>
+
+          {cleanVenueDescription(venueDetails.description) && (
+            <div className="pt-3 border-t border-white/5 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[10px] uppercase font-bold text-[#A5B0A6] tracking-wider">
+                <Info className="w-3.5 h-3.5 text-[#C8FF2E]" />
+                <span>About Facility</span>
+              </div>
+              <p className="text-xs text-[#D6DFD7] leading-relaxed">
+                {cleanVenueDescription(venueDetails.description)}
+              </p>
+            </div>
+          )}
+
+          {venueDetails.rateInfo && (
+            <div className="pt-3 border-t border-white/5 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[10px] uppercase font-bold text-[#A5B0A6] tracking-wider">
+                <Tag className="w-3.5 h-3.5 text-[#C8FF2E]" />
+                <span>Rate &amp; Booking Notes</span>
+              </div>
+              <p className="text-xs text-[#D6DFD7] whitespace-pre-line leading-relaxed">
+                {venueDetails.rateInfo}
+              </p>
+            </div>
+          )}
+
+          {venueDetails.courtRules && (
+            <div className="pt-3 border-t border-white/5 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[10px] uppercase font-bold text-[#A5B0A6] tracking-wider">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#C8FF2E]" />
+                <span>Court / House Rules</span>
+              </div>
+              <p className="text-xs text-[#D6DFD7] whitespace-pre-line leading-relaxed">
+                {venueDetails.courtRules}
+              </p>
+            </div>
+          )}
         </div>
 
         {/* 7. "Reserve Your Court" Glass Card */}

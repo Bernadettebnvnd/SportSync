@@ -22,6 +22,8 @@ import { CommunityGame } from '../../mock/types';
 import { APP_CONFIG } from '../../config/appConfig';
 import { shareMatch, copyToClipboard } from '../../lib/shareUtils';
 import { formatTimeRange12h } from '@/lib/datetime';
+import { useMatchiStore } from '@/lib/store';
+import { FacilityInfoCard } from '@/components/venues/FacilityInfoCard';
 
 interface InvitationLandingScreenProps {
   inviteCode: string;
@@ -62,6 +64,7 @@ export const InvitationLandingScreen: React.FC<InvitationLandingScreenProps> = (
   isHost: customIsHost,
   onSyncInvitation,
 }) => {
+  const { venues: storeVenues } = useMatchiStore();
   const syncRef = React.useRef(onSyncInvitation);
   useEffect(() => {
     syncRef.current = onSyncInvitation;
@@ -694,6 +697,29 @@ export const InvitationLandingScreen: React.FC<InvitationLandingScreenProps> = (
                 </span>
               </div>
             </div>
+
+            {(() => {
+              const matchedVenue =
+                (game.venueId
+                  ? storeVenues.find((v) => v.id === game.venueId)
+                  : null) ||
+                storeVenues.find(
+                  (v) =>
+                    v.name.trim().toLowerCase() ===
+                    (game.locationName || '').trim().toLowerCase()
+                ) ||
+                null;
+
+              if (!matchedVenue && !game.venueSummary) return null;
+              return (
+                <FacilityInfoCard
+                  venue={matchedVenue}
+                  venueSummary={game.venueSummary}
+                  tone="dark"
+                  className="mt-2"
+                />
+              );
+            })()}
           </div>
 
           <div className="grid grid-cols-2 gap-2 pt-1 border-t border-white/5">

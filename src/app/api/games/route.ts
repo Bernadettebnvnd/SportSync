@@ -4,6 +4,8 @@ import { CommunityGame } from '@/mock/types';
 import { createAdminClient, createServerClient, isSupabaseConfigured } from '@/lib/supabase/server';
 import { verifySessionToken, isMissingColumnError, extractMissingColumn } from '@/lib/auth/serverAuth';
 import { isGameExpired } from '@/lib/utils/gameExpiration';
+import { buildVenueSummaryFromDb } from '@/lib/utils/venueDetails';
+import { VenuePhoto } from '@/types';
 import {
   formatManilaDateLabel,
   formatTime12h,
@@ -512,16 +514,44 @@ export async function GET(req: NextRequest) {
       const hostIds = Array.from(new Set(sessions.map((s) => s.host_id).filter(Boolean)));
 
       const venuesMap = new Map<string, any>();
+      const venuePhotosMap = new Map<string, VenuePhoto[]>();
       const hostsMap = new Map<string, any>();
       const rostersMap = new Map<string, { id?: string; name: string; avatar: any }[]>();
 
       if (venueIds.length > 0) {
-        const { data: vList } = await supabase
+        let vList: any[] | null = null;
+        const { data: initialVenues, error: venuesErr } = await supabase
           .from('venues')
-          .select('id, name, city, address')
+          .select('id, name, city, address, description, amenities, operating_hours, images, payment_info, rate_info, court_rules')
           .in('id', venueIds);
+
+        if (venuesErr && isMissingColumnError(venuesErr)) {
+          const { data: fallbackVenues } = await supabase
+            .from('venues')
+            .select('id, name, city, address, description, amenities, operating_hours, images, payment_info')
+            .in('id', venueIds);
+          vList = fallbackVenues;
+        } else {
+          vList = initialVenues;
+        }
+
         if (Array.isArray(vList)) {
           vList.forEach((v) => venuesMap.set(v.id, v));
+        }
+
+        const { data: vpRows, error: vpErr } = await supabase
+          .from('venue_photos')
+          .select('*')
+          .in('venue_id', venueIds)
+          .order('is_cover', { ascending: false })
+          .order('sort_order', { ascending: true });
+
+        if (!vpErr && Array.isArray(vpRows)) {
+          (vpRows as VenuePhoto[]).forEach((p) => {
+            const list = venuePhotosMap.get(p.venue_id) || [];
+            list.push(p);
+            venuePhotosMap.set(p.venue_id, list);
+          });
         }
       }
 
@@ -678,6 +708,11 @@ export async function GET(req: NextRequest) {
           .replace(/\[COORDS:.*?\]/gi, '')
           .trim();
 
+        const venueSummary =
+          venue && venue.name !== 'Community / Open Court'
+            ? buildVenueSummaryFromDb(venue, venuePhotosMap.get(venue.id))
+            : undefined;
+
         const gameObj: CommunityGame = {
           id: s.id,
           sessionId: s.id,
@@ -692,6 +727,8 @@ export async function GET(req: NextRequest) {
           endsAt: s.ends_at ?? null,
           locationName: resolvedLocation,
           locationDetails: cleanLocationDetails || cleanTaggedLoc || resolvedLocation,
+          venueId: venueSummary ? venueSummary.id : undefined,
+          venueSummary,
           distance: 'Naga City • 0.5 km away',
           coordinates: s.coordinates || parsedCoords,
           hostId: s.host_id,

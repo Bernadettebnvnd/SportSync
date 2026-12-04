@@ -154,6 +154,18 @@ export interface VenuePaymentInfo {
   accepts_cash: boolean;
 }
 
+export interface VenuePhoto {
+  id: string;
+  venue_id: string;
+  owner_id?: string | null;
+  storage_path: string;
+  public_url: string;
+  caption?: string | null;
+  sort_order: number;
+  is_cover: boolean;
+  created_at?: string;
+}
+
 export interface Venue {
   id: string;
   owner_id?: string;
@@ -172,6 +184,9 @@ export interface Venue {
   amenities: string[];
   featured_sports: SportType[];
   images: string[];
+  photos?: VenuePhoto[];
+  rate_info?: string | null;
+  court_rules?: string | null;
   payment_info: VenuePaymentInfo;
   rating?: number;
   review_count: number;

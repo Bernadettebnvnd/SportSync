@@ -1,6 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { Venue, Court, SportType, VenuePaymentInfo } from '@/types';
+import { Venue, Court, SportType, VenuePaymentInfo, VenuePhoto } from '@/types';
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
+import { sortVenuePhotos } from '@/lib/utils/venueDetails';
 
 export interface VenueFilterOptions {
   sport?: SportType | 'all';
@@ -102,8 +102,41 @@ export function saveLocalStoredVenues(venue: Venue) {
   }
 }
 
+function enrichVenueWithPhotosAndDetails(
+  rawVenue: Venue,
+  photosByVenue?: Map<string, VenuePhoto[]>
+): Venue {
+  const photos = sortVenuePhotos(
+    (photosByVenue?.get(rawVenue.id) || rawVenue.photos || []) as VenuePhoto[]
+  );
+  const paymentExtra = ((rawVenue.payment_info || {}) as unknown) as Record<string, unknown>;
+  const rateInfo =
+    (typeof rawVenue.rate_info === 'string' && rawVenue.rate_info) ||
+    (typeof paymentExtra.rate_info === 'string' && paymentExtra.rate_info) ||
+    null;
+  const courtRules =
+    (typeof rawVenue.court_rules === 'string' && rawVenue.court_rules) ||
+    (typeof paymentExtra.court_rules === 'string' && paymentExtra.court_rules) ||
+    null;
+
+  const syncedImages =
+    photos.length > 0
+      ? photos.map((p) => p.public_url)
+      : Array.isArray(rawVenue.images)
+      ? rawVenue.images
+      : [];
+
+  return {
+    ...rawVenue,
+    rate_info: rateInfo,
+    court_rules: courtRules,
+    photos,
+    images: syncedImages,
+  };
+}
+
 /**
- * Fetch all venues with their court facilities from Supabase.
+ * Fetch all venues with their court facilities and ordered photos from Supabase.
  * Returns genuine database or user-created records.
  */
 export async function getVenues(options: VenueFilterOptions = {}): Promise<Venue[]> {
@@ -140,7 +173,33 @@ export async function getVenues(options: VenueFilterOptions = {}): Promise<Venue
       return filterVenuesList(localVenues, options);
     }
 
-    const dbVenues = (data as Venue[]) || [];
+    const rawDbVenues = (data as Venue[]) || [];
+    const venueIds = rawDbVenues.map((v) => v.id).filter((id) => isValidUuid(id));
+    const photosByVenue = new Map<string, VenuePhoto[]>();
+
+    if (venueIds.length > 0) {
+      try {
+        const { data: photoRows, error: photoErr } = await supabase
+          .from('venue_photos')
+          .select('*')
+          .in('venue_id', venueIds)
+          .order('is_cover', { ascending: false })
+          .order('sort_order', { ascending: true });
+
+        if (!photoErr && Array.isArray(photoRows)) {
+          for (const row of photoRows as VenuePhoto[]) {
+            const list = photosByVenue.get(row.venue_id) || [];
+            list.push(row);
+            photosByVenue.set(row.venue_id, list);
+          }
+        }
+      } catch {
+        // Non-fatal if venue_photos migration is not yet executed
+      }
+    }
+
+    const dbVenues = rawDbVenues.map((v) => enrichVenueWithPhotosAndDetails(v, photosByVenue));
+
     // Merge any locally staged user venues so newly created venues always appear
     const combined = [...dbVenues];
     localVenues.forEach((lv) => {
@@ -157,13 +216,31 @@ export async function getVenues(options: VenueFilterOptions = {}): Promise<Venue
 }
 
 /**
- * Fetch a single venue by its ID or slug, including its playing areas (courts).
+ * Fetch a single venue by its ID or slug, including its playing areas (courts) and photos.
  */
 export async function getVenueById(idOrSlug: string): Promise<Venue | null> {
   const supabase = getSupabaseClient();
   const localVenue =
     getLocalStoredVenues().find((v) => isNagaVenue(v) && (v.id === idOrSlug || v.slug === idOrSlug)) ||
     null;
+
+  if (typeof window !== 'undefined') {
+    try {
+      const apiRes = await fetch(`/api/venues/${encodeURIComponent(idOrSlug)}`, {
+        cache: 'no-store',
+      });
+      if (apiRes.ok) {
+        const json = await apiRes.json();
+        if (json?.venue) {
+          const enriched = enrichVenueWithPhotosAndDetails(json.venue as Venue);
+          saveLocalStoredVenues(enriched);
+          return enriched;
+        }
+      }
+    } catch {
+      // Fall through to direct Supabase client
+    }
+  }
 
   if (!supabase || !isSupabaseConfigured) {
     return localVenue;
@@ -181,7 +258,20 @@ export async function getVenueById(idOrSlug: string): Promise<Venue | null> {
       return localVenue;
     }
 
-    return data as Venue;
+    const photosByVenue = new Map<string, VenuePhoto[]>();
+    try {
+      const { data: photoRows } = await supabase
+        .from('venue_photos')
+        .select('*')
+        .eq('venue_id', data.id)
+        .order('is_cover', { ascending: false })
+        .order('sort_order', { ascending: true });
+      if (Array.isArray(photoRows)) {
+        photosByVenue.set(data.id, photoRows as VenuePhoto[]);
+      }
+    } catch {}
+
+    return enrichVenueWithPhotosAndDetails(data as Venue, photosByVenue);
   } catch {
     return localVenue;
   }
@@ -321,60 +411,152 @@ export async function createCourt(courtData: Omit<Court, 'id'>): Promise<Court> 
 }
 
 /**
- * Update facility profile in Supabase and local storage.
+ * Update facility profile & pertinent descriptions via authenticated server API.
  */
 export async function updateVenueProfile(
   venueId: string,
   updates: Partial<Venue>
 ): Promise<Venue | null> {
-  const supabase = getSupabaseClient();
-  let updatedVenue: Venue | null = null;
-
-  // 1. Update in local storage
-  if (typeof window !== 'undefined') {
-    try {
-      const stored = getLocalStoredVenues();
-      const existing = stored.find((v) => v.id === venueId);
-      if (existing) {
-        updatedVenue = { ...existing, ...updates, updated_at: new Date().toISOString() };
-        saveLocalStoredVenues(updatedVenue);
-      }
-    } catch (err) {
-      console.warn('Error updating local storage venue:', err);
-    }
+  if (!isValidUuid(venueId)) {
+    throw new Error('A valid facility UUID is required.');
   }
 
-  // 2. Update in Supabase
-  if (supabase && isSupabaseConfigured && isValidUuid(venueId)) {
-    try {
-      const updatePayload: Record<string, any> = {
-        updated_at: new Date().toISOString(),
-      };
-      if (updates.name) updatePayload.name = updates.name;
-      if (updates.description !== undefined) updatePayload.description = updates.description;
-      if (updates.address) updatePayload.address = updates.address;
-      if (updates.city) updatePayload.city = updates.city;
-      if (updates.operating_hours) updatePayload.operating_hours = updates.operating_hours;
-      if (updates.featured_sports) updatePayload.featured_sports = updates.featured_sports;
-      if (updates.amenities) updatePayload.amenities = updates.amenities;
-      if (updates.payment_info) updatePayload.payment_info = updates.payment_info;
-
-      const { data, error } = await supabase
-        .from('venues')
-        .update(updatePayload)
-        .eq('id', venueId)
-        .select('*, courts(*)')
-        .single();
-
-      if (data && !error) {
-        updatedVenue = data as Venue;
-        saveLocalStoredVenues(updatedVenue);
-      }
-    } catch (err) {
-      console.warn('Error updating venue in Supabase:', err);
-    }
+  const accessToken = await getOptionalAccessToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
   }
 
+  const res = await fetch(`/api/venues/${encodeURIComponent(venueId)}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers,
+    body: JSON.stringify(updates),
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json?.venue) {
+    throw new Error(json?.error || `Failed to update facility profile (${res.status}).`);
+  }
+
+  const updatedVenue = enrichVenueWithPhotosAndDetails(json.venue as Venue);
+  saveLocalStoredVenues(updatedVenue);
   return updatedVenue;
+}
+
+/**
+ * Fetch ordered photos for a venue.
+ */
+export async function getVenuePhotos(venueId: string): Promise<VenuePhoto[]> {
+  const res = await fetch(`/api/venues/${encodeURIComponent(venueId)}/photos`, {
+    cache: 'no-store',
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(json?.error || `Failed to load venue photos (${res.status}).`);
+  }
+  return Array.isArray(json.photos) ? (json.photos as VenuePhoto[]) : [];
+}
+
+/**
+ * Upload a compressed photo to Supabase Storage & register it in venue_photos.
+ */
+export async function uploadVenuePhoto(
+  venueId: string,
+  file: File,
+  options?: { caption?: string; isCover?: boolean }
+): Promise<{ photo: VenuePhoto; photos: VenuePhoto[] }> {
+  const accessToken = await getOptionalAccessToken();
+  const headers: Record<string, string> = {};
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
+
+  const formData = new FormData();
+  formData.append('file', file);
+  if (options?.caption) formData.append('caption', options.caption);
+  if (options?.isCover) formData.append('isCover', 'true');
+
+  const res = await fetch(`/api/venues/${encodeURIComponent(venueId)}/photos`, {
+    method: 'POST',
+    credentials: 'include',
+    headers,
+    body: formData,
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json?.photo) {
+    throw new Error(json?.error || `Photo upload failed (${res.status}).`);
+  }
+
+  return {
+    photo: json.photo as VenuePhoto,
+    photos: Array.isArray(json.photos) ? (json.photos as VenuePhoto[]) : [],
+  };
+}
+
+/**
+ * Update photo metadata (set cover, edit caption, or reorder).
+ */
+export async function updateVenuePhoto(
+  venueId: string,
+  payload:
+    | { action: 'set_cover'; photoId: string }
+    | { action: 'update_caption'; photoId: string; caption: string }
+    | { action: 'reorder'; orderedIds: string[] }
+): Promise<VenuePhoto[]> {
+  const accessToken = await getOptionalAccessToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
+
+  const res = await fetch(`/api/venues/${encodeURIComponent(venueId)}/photos`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers,
+    body: JSON.stringify(payload),
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(json?.error || `Failed to update facility photo (${res.status}).`);
+  }
+
+  return Array.isArray(json.photos) ? (json.photos as VenuePhoto[]) : [];
+}
+
+/**
+ * Delete a facility photo and remove its object from Supabase Storage.
+ */
+export async function deleteVenuePhoto(
+  venueId: string,
+  photoId: string
+): Promise<VenuePhoto[]> {
+  const accessToken = await getOptionalAccessToken();
+  const headers: Record<string, string> = {};
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
+
+  const res = await fetch(
+    `/api/venues/${encodeURIComponent(venueId)}/photos?photoId=${encodeURIComponent(photoId)}`,
+    {
+      method: 'DELETE',
+      credentials: 'include',
+      headers,
+    }
+  );
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(json?.error || `Failed to delete facility photo (${res.status}).`);
+  }
+
+  return Array.isArray(json.photos) ? (json.photos as VenuePhoto[]) : [];
 }
 

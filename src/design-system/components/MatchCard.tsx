@@ -51,13 +51,29 @@ export const MatchCard: React.FC<MatchCardProps> = ({ game, onClick, className =
       onClick={onClick}
       className={`w-full bg-[#141A15] hover:bg-[#1C241E] border border-white/5 hover:border-white/10 rounded-2xl p-4 transition-all press-scale cursor-pointer flex items-center justify-between gap-3 ${className}`}
     >
-      {/* Left: Colored Sport Icon Tile (Ref B) */}
-      <div
-        className={`w-12 h-12 rounded-2xl border flex flex-col items-center justify-center shrink-0 font-display font-bold text-xs uppercase ${currentSportStyle}`}
-      >
-        <span>{game.sport.slice(0, 3)}</span>
-        <span className="text-[9px] opacity-80">{game.format}</span>
-      </div>
+      {/* Left: Venue Thumbnail (when partner venue has cover photo) or Colored Sport Tile */}
+      {game.venueSummary?.coverPhoto ? (
+        <div className="relative w-12 h-12 rounded-2xl overflow-hidden shrink-0 border border-white/15 bg-[#1C241E]">
+          <img
+            src={game.venueSummary.coverPhoto}
+            alt={game.venueSummary.name || game.locationName}
+            className="w-full h-full object-cover"
+            loading="lazy"
+          />
+          <span
+            className={`absolute inset-x-0.5 bottom-0.5 rounded-md px-1 py-0.2 text-[8px] font-black uppercase text-center truncate bg-black/80 text-[#C8FF2E]`}
+          >
+            {game.sport.slice(0, 4)}
+          </span>
+        </div>
+      ) : (
+        <div
+          className={`w-12 h-12 rounded-2xl border flex flex-col items-center justify-center shrink-0 font-display font-bold text-xs uppercase ${currentSportStyle}`}
+        >
+          <span>{game.sport.slice(0, 3)}</span>
+          <span className="text-[9px] opacity-80">{game.format}</span>
+        </div>
+      )}
 
       {/* Middle: Title, Meta, Joined counter */}
       <div className="flex-1 min-w-0">
