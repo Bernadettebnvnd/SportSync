@@ -832,7 +832,7 @@ export function useSportSyncBridge() {
 
         const added: CommunityGame[] = [];
         store.sessions.forEach((s) => {
-          if (!s || !s.id || !s.host_id || !s.host?.id || s.host.id === 'host') return;
+          if (!s || !s.id || !s.host_id || s.host?.id === 'host') return;
           const venue = store.venues.find((v) => v.id === s.venue_id);
           if (isMockGame({ id: s.id, sessionId: s.id, title: s.title, locationName: venue?.name })) {
             return;
@@ -1429,6 +1429,29 @@ export function useSportSyncBridge() {
             }
           )
           .on(
+            'broadcast',
+            { event: 'game_created' },
+            (payload: any) => {
+              const incoming = payload?.payload?.game as CommunityGame | undefined;
+              if (!incoming || !incoming.id || isMockGame(incoming) || isGameExpired(incoming)) return;
+              const { ids: deletedIds } = getDeletedGameTombstones();
+              if (deletedIds.has(incoming.id) || (incoming.sessionId && deletedIds.has(incoming.sessionId))) return;
+              setGames((prev) => {
+                if (
+                  prev.some(
+                    (g) =>
+                      g.id === incoming.id ||
+                      (incoming.sessionId && (g.sessionId === incoming.sessionId || g.id === incoming.sessionId))
+                  )
+                ) {
+                  return prev;
+                }
+                return [incoming, ...prev];
+              });
+              try { store.refreshSessions?.(); } catch {}
+            }
+          )
+          .on(
             'postgres_changes',
             { event: '*', schema: 'public', table: 'queues' },
             (payload: any) => {
@@ -1584,7 +1607,7 @@ export function useSportSyncBridge() {
                   const createdAt =
                     recentlyCreatedGameIdsRef.current.get(existing.id) ||
                     (existing.sessionId ? recentlyCreatedGameIdsRef.current.get(existing.sessionId) : undefined);
-                  const isWithinGraceWindow = Boolean(createdAt && nowTs - createdAt < 15000);
+                  const isWithinGraceWindow = Boolean(createdAt && nowTs - createdAt < 60000);
                   if (data.offline || isWithinGraceWindow) {
                     const cleanExistingLoc = !isInvalidLoc(existing.locationName) ? existing.locationName : '';
                     const cleanExistingDetails = !isInvalidLoc(existing.locationDetails) ? existing.locationDetails : '';
@@ -2465,9 +2488,6 @@ export function useSportSyncBridge() {
       const finalInviteCode = gameData.inviteCode || Math.random().toString(36).substring(2, 8).toUpperCase();
 
       const startIso = gameData.startsAt || toManilaIsoTimestamp(displayDate, displayTime);
-      const endIso =
-        gameData.endsAt ||
-        new Date(new Date(startIso).getTime() + 2 * 60 * 60 * 1000).toISOString();
 
       let newGame: CommunityGame = {
         id: assignedId,
@@ -2554,13 +2574,31 @@ export function useSportSyncBridge() {
         null;
 
       if (typeof window !== 'undefined') {
+        const supabase = getSupabaseClient();
+        let authToken: string | undefined;
+        if (supabase && isSupabaseConfigured) {
+          try {
+            const { data } = await supabase.auth.getSession();
+            authToken = data?.session?.access_token;
+          } catch {}
+        }
+
         const res = await fetch('/api/games', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          },
           body: JSON.stringify({
             action: 'create_game',
             game: {
               ...newGame,
+              date: displayDate,
+              time: displayTime,
+              endTime: gameData.endTime ?? null,
+              startsAt: startIso,
+              endsAt: gameData.endsAt ?? null,
               venueId: guaranteedVenueId,
             },
           }),
@@ -2603,6 +2641,23 @@ export function useSportSyncBridge() {
       const createdTs = Date.now();
       if (newGame.id) recentlyCreatedGameIdsRef.current.set(newGame.id, createdTs);
       if (newGame.sessionId) recentlyCreatedGameIdsRef.current.set(newGame.sessionId, createdTs);
+
+      if (typeof window !== 'undefined') {
+        try {
+          const rawDel = localStorage.getItem('sportsync_deleted_game_ids');
+          if (rawDel) {
+            const parsedDel = JSON.parse(rawDel);
+            if (Array.isArray(parsedDel)) {
+              const filteredDel = parsedDel.filter((item: any) => {
+                const iId = typeof item === 'string' ? item : item?.id;
+                const sId = typeof item === 'string' ? undefined : item?.sessionId;
+                return iId !== newGame.id && (!newGame.sessionId || (iId !== newGame.sessionId && sId !== newGame.sessionId));
+              });
+              localStorage.setItem('sportsync_deleted_game_ids', JSON.stringify(filteredDel));
+            }
+          }
+        } catch {}
+      }
 
       setGames((prev) => {
         const filtered = prev

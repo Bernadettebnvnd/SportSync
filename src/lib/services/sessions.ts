@@ -1,6 +1,7 @@
 import { Session, QueueEntry, MatchFormat, SportType, Venue, User, QueueStatus } from '@/types';
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
 import { isSessionExpired } from '@/lib/utils/gameExpiration';
+import { getManilaTodayISO, parseTimeTo24h, toManilaIsoTimestamp } from '@/lib/datetime';
 
 export function getDeletedSessionTombstones(): { ids: Set<string>; titles: Set<string> } {
   const ids = new Set<string>();
@@ -487,21 +488,45 @@ export async function createOpenPlaySession(
   const validSports = ['badminton', 'pickleball', 'basketball', 'padel', 'tennis', 'volleyball', 'football', 'billiards', 'darts', 'table_tennis'];
   const validSport = (validSports.find((vs) => sLower.includes(vs)) || 'basketball') as SportType;
 
+  const todayIso = getManilaTodayISO();
   let startTimeIso = sessionData.start_time;
   if (!startTimeIso || (!startTimeIso.includes('T') && !startTimeIso.includes('-'))) {
-    startTimeIso = new Date().toISOString();
+    const parsedStart = parseTimeTo24h(startTimeIso);
+    startTimeIso = parsedStart
+      ? toManilaIsoTimestamp(todayIso, parsedStart.hhmm)
+      : new Date().toISOString();
   }
   let endTimeIso = sessionData.end_time;
   if (!endTimeIso || (!endTimeIso.includes('T') && !endTimeIso.includes('-'))) {
-    const parsedStart = new Date(startTimeIso);
-    endTimeIso = new Date(parsedStart.getTime() + 2 * 60 * 60 * 1000).toISOString();
+    const parsedEnd = parseTimeTo24h(endTimeIso);
+    if (parsedEnd) {
+      endTimeIso = toManilaIsoTimestamp(todayIso, parsedEnd.hhmm);
+      if (new Date(endTimeIso).getTime() <= new Date(startTimeIso).getTime()) {
+        endTimeIso = new Date(new Date(startTimeIso).getTime() + 2 * 60 * 60 * 1000).toISOString();
+      }
+    } else {
+      const parsedStart = new Date(startTimeIso);
+      endTimeIso = new Date(parsedStart.getTime() + 2 * 60 * 60 * 1000).toISOString();
+    }
   }
 
   // In the browser, delegate to POST /api/games which uses createAdminClient() and handles host/venue resolution safely
   if (typeof window !== 'undefined') {
+    let authToken: string | undefined;
+    if (supabase && isSupabaseConfigured) {
+      try {
+        const { data } = await supabase.auth.getSession();
+        authToken = data?.session?.access_token;
+      } catch {}
+    }
+
     const res = await fetch('/api/games', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+      },
       body: JSON.stringify({
         action: 'create_game',
         game: {
@@ -510,8 +535,10 @@ export async function createOpenPlaySession(
           title: sessionData.title,
           sport: validSport,
           notes: sessionData.description,
-          date: startTimeIso,
+          date: todayIso,
           time: startTimeIso,
+          startsAt: startTimeIso,
+          endsAt: sessionData.ends_at ?? endTimeIso,
           spotsTotal: sessionData.max_players,
           pricePerPlayer: Math.round((sessionData.fee_cents || 0) / 100),
           format: sessionData.rotation_format || '5v5',
@@ -531,6 +558,16 @@ export async function createOpenPlaySession(
 
     const createdSession = json.session as Session;
     saveLocalStoredSession(createdSession);
+    if (json.game) {
+      try {
+        const bc = new BroadcastChannel('sportsync_games_sync');
+        bc.postMessage({ type: 'GAME_CREATED', game: json.game });
+        bc.close();
+      } catch {}
+      try {
+        window.dispatchEvent(new CustomEvent('sportsync:game-added', { detail: { game: json.game } }));
+      } catch {}
+    }
     return createdSession;
   }
 

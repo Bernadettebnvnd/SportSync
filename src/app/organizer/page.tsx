@@ -728,30 +728,36 @@ function OrganizerDashboardContent() {
     }
   };
 
-  const handleCreateHostedGame = (e: React.FormEvent) => {
+  const handleCreateHostedGame = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newGameTitle.trim() || !primaryVenue) return;
     const courtId = newGameCourtId || allFacilityCourts[0]?.id || 'court_default';
     const facilityVenueName = primaryVenue.name || 'Metro Naga Sports Complex';
-    createOpenPlaySession({
-      venueId: primaryVenue.id,
-      title: newGameTitle.trim(),
-      description: `Official facility hosted game at ${facilityVenueName}. Open to all recreational players.`,
-      sport: newGameSport,
-      courtIds: [courtId],
-      startTime: newGameTime.split(' - ')[0] || '18:00',
-      endTime: newGameTime.split(' - ')[1] || '20:00',
-      feeCents: Math.round(Number(newGameFee || '350') * 100),
-      maxPlayers: Number(newGamePlayers || '10'),
-      rotationFormat: newGameRotation,
-      skillLevel: 'all_levels',
-      locationDetails: facilityVenueName,
-    });
-    setIsCreateGameOpen(false);
-    setNewGameTitle('');
-    setNewGameTime('');
-    setMonetizeSuccessMessage(`Hosted game "${newGameTitle.trim()}" published to player discovery feed!`);
-    setTimeout(() => setMonetizeSuccessMessage(null), 4000);
+    const createdTitle = newGameTitle.trim();
+    try {
+      await createOpenPlaySession({
+        venueId: primaryVenue.id,
+        title: createdTitle,
+        description: `Official facility hosted game at ${facilityVenueName}. Open to all recreational players.`,
+        sport: newGameSport,
+        courtIds: [courtId],
+        startTime: newGameTime.split(' - ')[0] || '18:00',
+        endTime: newGameTime.split(' - ')[1] || '20:00',
+        feeCents: Math.round(Number(newGameFee || '350') * 100),
+        maxPlayers: Number(newGamePlayers || '10'),
+        rotationFormat: newGameRotation,
+        skillLevel: 'all_levels',
+        locationDetails: facilityVenueName,
+      });
+      setIsCreateGameOpen(false);
+      setNewGameTitle('');
+      setNewGameTime('');
+      setMonetizeSuccessMessage(`Hosted game "${createdTitle}" published to player discovery feed!`);
+      setTimeout(() => setMonetizeSuccessMessage(null), 4000);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to create hosted game.';
+      alert(msg);
+    }
   };
 
   const toggleCourtStatus = async (courtId: string, currentActive: boolean) => {
@@ -879,27 +885,32 @@ function OrganizerDashboardContent() {
     }
   };
 
-  const handleConvertEmptyOpportunity = (opp: EmptyCourtOpportunity) => {
+  const handleConvertEmptyOpportunity = async (opp: EmptyCourtOpportunity) => {
     const facilityVenueName = primaryVenue?.name || 'Metro Naga Sports Complex';
-    createOpenPlaySession({
-      venueId: primaryVenue?.id || 'venue_naga_facility',
-      title: `${getSportDisplayName(opp.sport)} Flash Open Play`,
-      description: `Spontaneous open play session for court ${opp.courtName} at ${facilityVenueName}. Instant rotation play!`,
-      sport: opp.sport,
-      courtIds: [opp.courtId],
-      startTime: opp.timeRange.split(' - ')[0] || '14:00',
-      endTime: opp.timeRange.split(' - ')[1] || '16:00',
-      feeCents: 35000,
-      maxPlayers: 12,
-      rotationFormat: '2v2 Doubles Rotation',
-      skillLevel: 'all_levels',
-      locationDetails: facilityVenueName,
-    });
+    try {
+      await createOpenPlaySession({
+        venueId: primaryVenue?.id || 'venue_naga_facility',
+        title: `${getSportDisplayName(opp.sport)} Flash Open Play`,
+        description: `Spontaneous open play session for court ${opp.courtName} at ${facilityVenueName}. Instant rotation play!`,
+        sport: opp.sport,
+        courtIds: [opp.courtId],
+        startTime: opp.timeRange.split(' - ')[0] || '14:00',
+        endTime: opp.timeRange.split(' - ')[1] || '16:00',
+        feeCents: 35000,
+        maxPlayers: 12,
+        rotationFormat: '2v2 Doubles Rotation',
+        skillLevel: 'all_levels',
+        locationDetails: facilityVenueName,
+      });
 
-    setMonetizeSuccessMessage(
-      `Court ${opp.courtName} (${opp.timeRange}) successfully listed as an Open Play Session! Players can now join.`
-    );
-    setTimeout(() => setMonetizeSuccessMessage(null), 5000);
+      setMonetizeSuccessMessage(
+        `Court ${opp.courtName} (${opp.timeRange}) successfully listed as an Open Play Session! Players can now join.`
+      );
+      setTimeout(() => setMonetizeSuccessMessage(null), 5000);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to list court as Open Play Session.';
+      alert(msg);
+    }
   };
 
   return (

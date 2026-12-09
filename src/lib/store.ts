@@ -1077,12 +1077,9 @@ export function useMatchiStore() {
         });
 
         if (newSession) {
-          const normTitle = newSession.title.trim().toLowerCase();
           globalState.sessions = [
             newSession,
-            ...globalState.sessions.filter(
-              (s) => s.id !== newSession.id && s.title.trim().toLowerCase() !== normTitle
-            ),
+            ...globalState.sessions.filter((s) => s.id !== newSession.id),
           ];
           notify();
           return newSession;

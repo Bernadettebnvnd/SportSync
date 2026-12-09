@@ -27,8 +27,6 @@ function isValidUuid(val?: string | null): val is string {
   return Boolean(val && UUID_REGEX.test(val.trim()));
 }
 
-const DELETED_LEGACY_HOST_REGEX = /^\s*(inah|xian|shea|marianne|alex|jan)(\s|$)/i;
-
 async function isAuthAccountConfirmedMissing(
   admin: ReturnType<typeof createAdminClient>,
   lookupId?: string | null
@@ -93,57 +91,93 @@ function parseManilaSchedule(
   dateStr?: string,
   timeStr?: string,
   endTimeStr?: string | null,
-  explicitEndsAt?: string | null
+  explicitEndsAt?: string | null,
+  explicitStartsAt?: string | null
 ): { startIso: string; endIso: string; endsAtIso: string | null; error?: string } {
   const manilaNow = getManilaDateParts();
-  let y = manilaNow.year;
-  let m = manilaNow.month; // 1-indexed
-  let d = manilaNow.day;
 
-  const rawDate = (dateStr || '').trim();
-  const dNorm = rawDate.toLowerCase();
+  let isoDate = manilaNow.ymd;
+  let startTime24 = '18:00';
+  let validStart: Date | null = null;
 
-  if (dNorm === 'tomorrow' || dNorm.startsWith('tomorrow ')) {
-    const tom = new Date(Date.UTC(y, m - 1, d + 1));
-    y = tom.getUTCFullYear();
-    m = tom.getUTCMonth() + 1;
-    d = tom.getUTCDate();
-  } else if (dNorm && dNorm !== 'today' && !dNorm.startsWith('today ')) {
-    const isoMatch = rawDate.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
-    if (isoMatch) {
-      y = parseInt(isoMatch[1], 10);
-      m = parseInt(isoMatch[2], 10);
-      d = parseInt(isoMatch[3], 10);
-    } else {
-      const cleaned = rawDate.replace(/\(.*?\)/g, '').trim();
-      const hasYear = /\b\d{4}\b/.test(cleaned);
-      const parsed = new Date(hasYear ? cleaned : `${cleaned}, ${y}`);
-      if (!isNaN(parsed.getTime())) {
-        y = hasYear && parsed.getFullYear() >= 2020 ? parsed.getFullYear() : y;
-        m = parsed.getMonth() + 1;
-        d = parsed.getDate();
-      }
+  // Prefer explicit ISO startsAt when provided so cross-year dates and time ranges never misparse
+  if (explicitStartsAt && explicitStartsAt.trim()) {
+    const parsedStartIso = new Date(explicitStartsAt.trim());
+    if (!isNaN(parsedStartIso.getTime())) {
+      validStart = parsedStartIso;
+      const manilaStart = getManilaParts(parsedStartIso);
+      isoDate = manilaStart.isoDate;
+      startTime24 = manilaStart.hhmm;
     }
   }
 
-  let startH = 18;
-  let startM = 0;
-  const parsedTime = parseTimeTo24h(timeStr);
-  if (parsedTime) {
-    startH = parsedTime.hour24;
-    startM = parsedTime.minute;
+  // Extract start/end from range strings like "4:00 PM - 6:00 PM" if passed in timeStr
+  let rawStartTimeStr = timeStr;
+  let inferredEndTimeStr = endTimeStr;
+  if (typeof timeStr === 'string' && !timeStr.includes('T') && /\s[-–—]\s/.test(timeStr)) {
+    const parts = timeStr.split(/\s*[-–—]\s*/);
+    if (parts[0]?.trim()) rawStartTimeStr = parts[0].trim();
+    if (!inferredEndTimeStr && parts[1]?.trim()) inferredEndTimeStr = parts[1].trim();
   }
 
-  const yyyy = String(y).padStart(4, '0');
-  const mm = String(m).padStart(2, '0');
-  const dd = String(d).padStart(2, '0');
-  const hh = String(startH).padStart(2, '0');
-  const min = String(startM).padStart(2, '0');
-  const isoDate = `${yyyy}-${mm}-${dd}`;
-  const startTime24 = `${hh}:${min}`;
+  if (!validStart) {
+    let y = manilaNow.year;
+    let m = manilaNow.month; // 1-indexed
+    let d = manilaNow.day;
 
-  const startDate = new Date(`${isoDate}T${startTime24}:00+08:00`);
-  const validStart = isNaN(startDate.getTime()) ? new Date() : startDate;
+    const rawDate = (dateStr || '').trim();
+    const dNorm = rawDate.toLowerCase();
+
+    if (dNorm === 'tomorrow' || dNorm.startsWith('tomorrow ')) {
+      const tom = new Date(Date.UTC(y, m - 1, d + 1));
+      y = tom.getUTCFullYear();
+      m = tom.getUTCMonth() + 1;
+      d = tom.getUTCDate();
+    } else if (dNorm && dNorm !== 'today' && !dNorm.startsWith('today ')) {
+      const isoMatch = rawDate.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (isoMatch) {
+        y = parseInt(isoMatch[1], 10);
+        m = parseInt(isoMatch[2], 10);
+        d = parseInt(isoMatch[3], 10);
+      } else {
+        const cleaned = rawDate.replace(/\(.*?\)/g, '').trim();
+        const hasYear = /\b\d{4}\b/.test(cleaned);
+        const parsed = new Date(hasYear ? cleaned : `${cleaned}, ${y}`);
+        if (!isNaN(parsed.getTime())) {
+          y = hasYear && parsed.getFullYear() >= 2020 ? parsed.getFullYear() : y;
+          m = parsed.getMonth() + 1;
+          d = parsed.getDate();
+          if (!hasYear) {
+            const nowMs = Date.UTC(manilaNow.year, manilaNow.month - 1, manilaNow.day);
+            const candMs = Date.UTC(y, m - 1, d);
+            if (nowMs - candMs > 180 * 86400000) {
+              y += 1;
+            }
+          }
+        }
+      }
+    }
+
+    let startH = 18;
+    let startM = 0;
+    const parsedTime = parseTimeTo24h(rawStartTimeStr);
+    if (parsedTime) {
+      startH = parsedTime.hour24;
+      startM = parsedTime.minute;
+    }
+
+    const yyyy = String(y).padStart(4, '0');
+    const mm = String(m).padStart(2, '0');
+    const dd = String(d).padStart(2, '0');
+    const hh = String(startH).padStart(2, '0');
+    const min = String(startM).padStart(2, '0');
+    isoDate = `${yyyy}-${mm}-${dd}`;
+    startTime24 = `${hh}:${min}`;
+
+    const startDate = new Date(`${isoDate}T${startTime24}:00+08:00`);
+    validStart = isNaN(startDate.getTime()) ? new Date() : startDate;
+  }
+
   const startIso = validStart.toISOString();
 
   // Handle explicit optional end time (ends_at)
@@ -161,8 +195,8 @@ function parseManilaSchedule(
     return { startIso, endIso: endsAtIso, endsAtIso };
   }
 
-  if (endTimeStr && endTimeStr.trim()) {
-    const check = validateEndTime(isoDate, startTime24, endTimeStr);
+  if (inferredEndTimeStr && inferredEndTimeStr.trim()) {
+    const check = validateEndTime(isoDate, startTime24, inferredEndTimeStr);
     if (!check.valid) {
       return {
         startIso,
@@ -578,15 +612,11 @@ export async function GET(req: NextRequest) {
 
         const admin = createAdminClient();
         if (admin && hostsMap.size > 0) {
-          const hostsToCheck = Array.from(hostsMap.values()).filter((u) =>
-            Boolean(u.auth_id) ||
-            DELETED_LEGACY_HOST_REGEX.test((u.full_name || u.nickname || '').trim())
-          );
+          const hostsToCheck = Array.from(hostsMap.values()).filter((u) => Boolean(u.auth_id));
           if (hostsToCheck.length > 0) {
             await Promise.all(
               hostsToCheck.map(async (u) => {
-                const authLookupId = u.auth_id || u.id;
-                if (await isAuthAccountConfirmedMissing(admin, authLookupId)) {
+                if (u.auth_id && (await isAuthAccountConfirmedMissing(admin, u.auth_id))) {
                   hostsMap.delete(u.id);
                 }
               })
@@ -960,6 +990,15 @@ export async function POST(req: NextRequest) {
         authUser,
         game.hostName
       );
+      if (!hostUserId) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Could not resolve your player profile to host this game. Please sign in again.',
+          },
+          { status: 400 }
+        );
+      }
 
       // 2. Resolve venue_id to satisfy foreign key and NOT NULL constraints
       let venueId: string | null = null;
@@ -1056,7 +1095,13 @@ export async function POST(req: NextRequest) {
       ];
       const validSport = validSports.find((vs) => sLower.includes(vs)) || 'basketball';
 
-      const scheduleParsed = parseManilaSchedule(game.date, game.time, game.endTime ?? null, game.endsAt ?? null);
+      const scheduleParsed = parseManilaSchedule(
+        game.date,
+        game.time,
+        game.endTime ?? null,
+        game.endsAt ?? null,
+        game.startsAt ?? null
+      );
       if (scheduleParsed.error) {
         return NextResponse.json(
           { success: false, error: scheduleParsed.error },
@@ -1345,6 +1390,31 @@ export async function POST(req: NextRequest) {
         spotsJoined: Math.max(1, initialMembers.length),
         members: initialMembers,
       };
+
+      // Broadcast newly created game so peer clients reflect it immediately without waiting for polling
+      try {
+        const ch = supabase.channel('sportsync-live-match-rosters');
+        const createdPayload = {
+          game: finalGame,
+          gameId: inserted.id,
+          sessionId: inserted.id,
+        };
+        try {
+          if (typeof (ch as any).httpSend === 'function') {
+            await (ch as any).httpSend('game_created', createdPayload);
+          } else {
+            await ch.send({
+              type: 'broadcast',
+              event: 'game_created',
+              payload: createdPayload,
+            });
+          }
+        } finally {
+          try {
+            await supabase.removeChannel(ch);
+          } catch {}
+        }
+      } catch {}
 
       return NextResponse.json({
         success: true,

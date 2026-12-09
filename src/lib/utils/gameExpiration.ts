@@ -70,6 +70,7 @@ export function isGameExpired(game: CommunityGame, sessionEndTime?: string): boo
 
   const candidateEndIso =
     sessionEndTime ||
+    (game as { endsAt?: string | null; end_time?: string; endTime?: string }).endsAt ||
     (game as { end_time?: string; endTime?: string }).end_time ||
     (game as { end_time?: string; endTime?: string }).endTime;
 
@@ -81,6 +82,7 @@ export function isGameExpired(game: CommunityGame, sessionEndTime?: string): boo
   }
 
   const candidateStartIso =
+    (game as { startsAt?: string; start_time?: string; startTime?: string }).startsAt ||
     (game as { start_time?: string; startTime?: string }).start_time ||
     (game as { start_time?: string; startTime?: string }).startTime;
 
@@ -147,7 +149,7 @@ export function isGameExpired(game: CommunityGame, sessionEndTime?: string): boo
       gameMonth = parseInt(isoMatch[2], 10) - 1;
       gameDay = parseInt(isoMatch[3], 10);
     } else {
-      // If no 4-digit year is present (e.g. "Nov 25"), append current Manila year so V8 never defaults to 2001
+      // If no 4-digit year is present (e.g. "Tue, Jan 5"), roll year forward if >180 days in the past (Dec -> Jan crossing)
       const hasYear = /\b\d{4}\b/.test(dateStr);
       const dateStrWithYear = hasYear ? dateStr : `${dateStr}, ${gameYear}`;
       const parsedDate = new Date(dateStrWithYear);
@@ -156,6 +158,13 @@ export function isGameExpired(game: CommunityGame, sessionEndTime?: string): boo
         gameYear = hasYear && parsedYear >= 2020 ? parsedYear : gameYear;
         gameMonth = parsedDate.getMonth();
         gameDay = parsedDate.getDate();
+        if (!hasYear && manilaYear && manilaMonth && manilaDay) {
+          const todayUtcMs = Date.UTC(manilaYear, manilaMonth - 1, manilaDay);
+          const candidateUtcMs = Date.UTC(gameYear, gameMonth, gameDay);
+          if (todayUtcMs - candidateUtcMs > 180 * 86400000) {
+            gameYear += 1;
+          }
+        }
       }
     }
   }
@@ -169,10 +178,14 @@ export function isGameExpired(game: CommunityGame, sessionEndTime?: string): boo
     // If time is a range e.g. "18:00 - 20:00" or "6:00 PM - 8:00 PM"
     const rangeParts = timeStr.split(/\s*[-–—]\s*/);
     if (rangeParts.length > 1) {
+      const parsedStart = parseTimeComponents(rangeParts[0]);
       const parsedEnd = parseTimeComponents(rangeParts[1]);
       if (parsedEnd) {
         endHour = parsedEnd.hour;
         endMinute = parsedEnd.minute;
+        if (parsedStart && parsedEnd.hour * 60 + parsedEnd.minute <= parsedStart.hour * 60 + parsedStart.minute) {
+          dayOffset += 1;
+        }
       }
     } else {
       // Only start time is provided: game finishes after default 90-120 min duration
