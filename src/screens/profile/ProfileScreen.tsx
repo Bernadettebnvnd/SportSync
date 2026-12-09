@@ -295,19 +295,19 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   }, [hostedGames]);
 
   return (
-    <div className="w-full flex flex-col bg-[#0B0F0C] text-[#F4F7F0] pb-32 select-none">
+    <div className="w-full min-h-[100dvh] overflow-x-clip flex flex-col bg-[#0B0F0C] text-[#F4F7F0] pb-[calc(8.5rem+env(safe-area-inset-bottom,0px))] select-none">
       {/* 1. Header with Settings Gear */}
-      <div className="px-4 pt-3.5 pb-2 flex items-center justify-between shrink-0">
-        <h1 className="font-display font-black text-xl tracking-tight text-[#F4F7F0]">
+      <div className="px-4 pt-3.5 pb-2 flex items-center justify-between gap-2 min-w-0 shrink-0">
+        <h1 className="font-display font-black text-xl tracking-tight text-[#F4F7F0] min-w-0 truncate">
           Player Profile
         </h1>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           {onToggleTheme && (
             <button
               type="button"
               onClick={onToggleTheme}
-              className="w-9 h-9 rounded-full bg-[#1C241E] text-[#A5B0A6] hover:text-[#F4F7F0] flex items-center justify-center transition-colors press-scale"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#1C241E] text-[#A5B0A6] hover:text-[#F4F7F0] flex items-center justify-center transition-colors press-scale"
               aria-label={isLightMode ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
               title={isLightMode ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
             >
@@ -323,13 +323,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             <button
               type="button"
               onClick={onOpenNotifications}
-              className="relative w-9 h-9 rounded-full bg-[#1C241E] text-[#A5B0A6] hover:text-[#F4F7F0] flex items-center justify-center transition-colors press-scale"
+              className="relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#1C241E] text-[#A5B0A6] hover:text-[#F4F7F0] flex items-center justify-center transition-colors press-scale"
               aria-label="View notifications"
               title="Notifications"
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C8FF2E] text-[#0B0F0C] font-display font-black text-[9px] flex items-center justify-center shadow-[0_0_8px_#C8FF2E]">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C8FF2E] text-[#0B0F0C] font-display font-black text-[9px] flex items-center justify-center shadow-[0_0_8px_#C8FF2E]">
                   {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
@@ -338,7 +338,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
           <button
             onClick={onOpenSettings}
-            className="w-9 h-9 rounded-full bg-[#1C241E] text-[#A5B0A6] hover:text-white flex items-center justify-center transition-colors press-scale"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#1C241E] text-[#A5B0A6] hover:text-white flex items-center justify-center transition-colors press-scale"
             aria-label="Settings"
           >
             <Settings className="w-4 h-4" />
@@ -346,53 +346,54 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         </div>
       </div>
 
-      <div className="px-4 pt-1 space-y-3.5">
+      <div className="px-4 pt-1 space-y-4 min-w-0">
         {/* 2. Hero Avatar & Player Information */}
-        <div className="p-4 rounded-3xl bg-[#0F2A22] border border-white/10 relative overflow-hidden flex flex-col gap-3 shadow-xl">
+        <div className="p-4 rounded-3xl bg-[#0F2A22] border border-white/10 relative overflow-hidden flex flex-col gap-3 shadow-xl min-w-0">
           {/* Subtle accent glow in top corner */}
           <div className="absolute -top-12 -right-12 w-28 h-28 bg-[#C8FF2E]/10 rounded-full blur-2xl pointer-events-none" />
 
           {/* Top Row: Avatar + Name on left, Location Badge on right */}
-          <div className="flex items-center justify-between gap-3 min-w-0 relative z-10">
-            <div className="flex items-center gap-3.5 min-w-0 flex-1">
-              <UserAvatar name={displayName} size={56} />
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 min-w-0 relative z-10">
+            <div className="flex items-center gap-3.5 min-w-0 flex-1 basis-[210px]">
+              <UserAvatar name={displayName} size={56} className="shrink-0" />
               <div className="min-w-0 flex-1">
-                <h2 className="font-display font-black text-lg text-[#F4F7F0] truncate leading-snug">
+                <h2 className="font-display font-black text-lg text-[#F4F7F0] line-clamp-2 break-words leading-snug">
                   {displayName}
                 </h2>
-                <span className="text-xs text-[#A5B0A6] block truncate">
+                <span className="text-xs text-[#A5B0A6] block truncate mt-0.5">
                   {username}
                 </span>
               </div>
             </div>
 
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#141A15] border border-white/10 text-[#F4F7F0] text-xs font-medium whitespace-nowrap shrink-0 shadow-xs">
-              <MapPin className="w-3.5 h-3.5 text-[#C8FF2E]" />
+              <MapPin className="w-3.5 h-3.5 text-[#C8FF2E] shrink-0" />
               <span>{userCity}</span>
             </span>
           </div>
         </div>
 
         {/* 3. Performance Stats (Participation History) */}
-        <div>
-          <div className="flex items-center justify-between mb-2 px-1">
-            <h3 className="font-display font-bold text-xs uppercase tracking-wider text-[#A5B0A6]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2 px-1 min-w-0">
+            <h3 className="font-display font-bold text-xs uppercase tracking-wider text-[#A5B0A6] leading-snug min-w-0">
               Career Participation
             </h3>
             <button
               onClick={onOpenLeaderboard}
-              className="text-xs text-[#C8FF2E] font-semibold flex items-center gap-1 press-scale hover:underline"
+              className="min-h-[44px] px-2 -my-2 -mr-2 rounded-xl text-xs text-[#C8FF2E] font-semibold inline-flex items-center gap-1 press-scale hover:underline shrink-0"
             >
-              <Trophy className="w-3.5 h-3.5" />
+              <Trophy className="w-3.5 h-3.5 shrink-0" />
               <span>Leaderboard</span>
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2 items-stretch min-w-0">
             <StatTile
               value={isGuest ? 0 : user?.matchesTotal || 0}
               label="Matches Played"
               trend={isGuest ? 'Guest' : `${user?.matchesTotal || 0} rec.`}
+              className="!h-auto h-full min-h-[104px] min-w-0 p-2.5 sm:p-3 [&>div:first-child]:flex-col [&>div:first-child]:items-start [&>div:first-child]:gap-1.5 [&>div:first-child]:min-w-0 [&>div:first-child>span:first-child]:whitespace-normal [&>div:first-child>span:first-child]:overflow-visible [&>div:first-child>span:first-child]:text-clip [&>div:first-child>span:first-child]:leading-tight [&>div:first-child>span:first-child]:break-words [&>div:first-child>span:nth-child(2)]:max-w-full [&>div:first-child>span:nth-child(2)]:whitespace-normal [&>div:first-child>span:nth-child(2)]:overflow-visible [&>div:first-child>span:nth-child(2)]:text-clip [&>div:first-child>span:nth-child(2)]:leading-tight [&>div:last-child]:mt-auto [&>div:last-child]:pt-2 [&>div:last-child]:min-w-0 [&>div:last-child>span]:whitespace-normal [&>div:last-child>span]:overflow-visible [&>div:last-child>span]:text-clip [&>div:last-child>span]:break-words [&>div:last-child>span]:leading-tight"
             />
             <StatTile
               value={isGuest ? 0 : user?.wins || 0}
@@ -402,43 +403,45 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   ? `${Math.round(((user.wins || 0) / user.matchesTotal) * 100)}% Win`
                   : '0% Wins'
               }
+              className="!h-auto h-full min-h-[104px] min-w-0 p-2.5 sm:p-3 [&>div:first-child]:flex-col [&>div:first-child]:items-start [&>div:first-child]:gap-1.5 [&>div:first-child]:min-w-0 [&>div:first-child>span:first-child]:whitespace-normal [&>div:first-child>span:first-child]:overflow-visible [&>div:first-child>span:first-child]:text-clip [&>div:first-child>span:first-child]:leading-tight [&>div:first-child>span:first-child]:break-words [&>div:first-child>span:nth-child(2)]:max-w-full [&>div:first-child>span:nth-child(2)]:whitespace-normal [&>div:first-child>span:nth-child(2)]:overflow-visible [&>div:first-child>span:nth-child(2)]:text-clip [&>div:first-child>span:nth-child(2)]:leading-tight [&>div:last-child]:mt-auto [&>div:last-child]:pt-2 [&>div:last-child]:min-w-0 [&>div:last-child>span]:whitespace-normal [&>div:last-child>span]:overflow-visible [&>div:last-child>span]:text-clip [&>div:last-child>span]:break-words [&>div:last-child>span]:leading-tight"
             />
             <StatTile
               value={userSkill}
               label="Skill Tier"
               trend="Verified"
+              className="!h-auto h-full min-h-[104px] min-w-0 p-2.5 sm:p-3 [&>div:first-child]:flex-col [&>div:first-child]:items-start [&>div:first-child]:gap-1.5 [&>div:first-child]:min-w-0 [&>div:first-child>span:first-child]:whitespace-normal [&>div:first-child>span:first-child]:overflow-visible [&>div:first-child>span:first-child]:text-clip [&>div:first-child>span:first-child]:leading-tight [&>div:first-child>span:first-child]:break-words [&>div:first-child>span:nth-child(2)]:max-w-full [&>div:first-child>span:nth-child(2)]:whitespace-normal [&>div:first-child>span:nth-child(2)]:overflow-visible [&>div:first-child>span:nth-child(2)]:text-clip [&>div:first-child>span:nth-child(2)]:leading-tight [&>div:last-child]:mt-auto [&>div:last-child]:pt-2 [&>div:last-child]:min-w-0 [&>div:last-child>span]:text-[12px] sm:[&>div:last-child>span]:text-sm [&>div:last-child>span]:whitespace-normal [&>div:last-child>span]:overflow-visible [&>div:last-child>span]:text-clip [&>div:last-child>span]:break-words [&>div:last-child>span]:leading-tight"
             />
           </div>
         </div>
 
         {/* 4. Preferred Sports */}
-        <div className="p-3.5 rounded-2xl bg-[#141A15] border border-white/5 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] uppercase font-bold text-[#A5B0A6] tracking-wider block">
+        <div className="p-3.5 rounded-2xl bg-[#141A15] border border-white/5 space-y-2.5 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
+            <span className="text-[10px] uppercase font-bold text-[#A5B0A6] tracking-wider block min-w-0">
               Preferred Sports
             </span>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] text-[#A5B0A6]">
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-[10px] text-[#A5B0A6] whitespace-nowrap">
                 {userSports.length} active
               </span>
               <button
                 type="button"
                 onClick={() => onEditPreferences ? onEditPreferences() : setIsEditModalOpen(true)}
-                className="text-[11px] font-bold text-[#C8FF2E] hover:underline flex items-center gap-1 press-scale"
+                className="min-h-[44px] min-w-[44px] px-2 -my-2 -mr-2 rounded-xl text-[11px] font-bold text-[#C8FF2E] hover:underline inline-flex items-center justify-center gap-1 press-scale shrink-0"
               >
-                <Edit2 className="w-3 h-3" />
+                <Edit2 className="w-3 h-3 shrink-0" />
                 <span>Edit</span>
               </button>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap pt-0.5 min-w-0">
             {userSports.map((sport) => (
               <div
                 key={sport}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#1C241E] border border-white/5 text-xs font-semibold text-[#F4F7F0]"
+                className="inline-flex items-center gap-1.5 min-h-[32px] px-3 py-1 rounded-full bg-[#1C241E] border border-white/5 text-xs font-semibold text-[#F4F7F0] max-w-full"
               >
                 <SportIcon sport={sport} size={13} color="#C8FF2E" />
-                <span>{sport}</span>
+                <span className="truncate">{sport}</span>
               </div>
             ))}
           </div>
@@ -446,28 +449,28 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
         {/* 5. Hosted Games (Host Management Overview) */}
         {uniqueHostedGames.length > 0 && (
-          <div className="p-3.5 rounded-2xl bg-[#141A15] border border-[#C8FF2E]/30 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase font-bold text-[#C8FF2E] tracking-wider flex items-center gap-1.5">
-                <Crown className="w-3.5 h-3.5" />
-                <span>Hosted Games ({uniqueHostedGames.length})</span>
+          <div className="p-3.5 rounded-2xl bg-[#141A15] border border-[#C8FF2E]/30 space-y-2.5 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
+              <span className="text-[10px] uppercase font-bold text-[#C8FF2E] tracking-wider flex items-center gap-1.5 min-w-0">
+                <Crown className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Hosted Games ({uniqueHostedGames.length})</span>
               </span>
-              <span className="text-[10px] text-[#A5B0A6]">Host Management</span>
+              <span className="text-[10px] text-[#A5B0A6] shrink-0">Host Management</span>
             </div>
             <div className="space-y-2">
               {uniqueHostedGames.map((hg) => (
                 <div
                   key={hg.id}
                   onClick={() => onSelectGame?.(hg)}
-                  className="p-2.5 rounded-xl bg-[#1C241E] hover:bg-[#253028] border border-white/5 flex items-center justify-between cursor-pointer transition-all press-scale"
+                  className="min-h-[52px] p-3 rounded-xl bg-[#1C241E] hover:bg-[#253028] border border-white/5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 cursor-pointer transition-all press-scale min-w-0"
                 >
-                  <div className="min-w-0 pr-2">
+                  <div className="min-w-0 flex-1">
                     <span className="font-bold text-xs text-[#F4F7F0] block truncate">{hg.title}</span>
                     <span className="text-[10px] text-[#A5B0A6] block truncate">
                       {hg.sport} • {hg.date} • {hg.spotsTotal === null ? `${hg.spotsJoined} joined · Open to all` : `${hg.spotsJoined}/${hg.spotsTotal} spots`}
                     </span>
                   </div>
-                  <span className="text-[10px] px-2.5 py-1 rounded-full bg-[#C8FF2E]/15 text-[#C8FF2E] font-bold border border-[#C8FF2E]/30 shrink-0">
+                  <span className="text-[10px] px-2.5 py-1 rounded-full bg-[#C8FF2E]/15 text-[#C8FF2E] font-bold border border-[#C8FF2E]/30 shrink-0 whitespace-nowrap">
                     Manage / Delete &rarr;
                   </span>
                 </div>
@@ -477,57 +480,57 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         )}
 
         {/* 6. Location Preferences & Playing Area */}
-        <div className="p-3.5 rounded-2xl bg-[#141A15] border border-white/5 space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] uppercase font-bold text-[#A5B0A6] tracking-wider block">
+        <div className="p-3.5 rounded-2xl bg-[#141A15] border border-white/5 space-y-1.5 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
+            <span className="text-[10px] uppercase font-bold text-[#A5B0A6] tracking-wider block min-w-0">
               Home Court Region
             </span>
             <button
               type="button"
               onClick={() => onEditPreferences ? onEditPreferences() : setIsEditModalOpen(true)}
-              className="text-[11px] font-bold text-[#C8FF2E] hover:underline flex items-center gap-1 press-scale"
+              className="min-h-[44px] min-w-[44px] px-2 -my-2 -mr-2 rounded-xl text-[11px] font-bold text-[#C8FF2E] hover:underline inline-flex items-center justify-center gap-1 press-scale shrink-0"
             >
-              <Edit2 className="w-3 h-3" />
+              <Edit2 className="w-3 h-3 shrink-0" />
               <span>Change</span>
             </button>
           </div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#F4F7F0]">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#F4F7F0] min-w-0">
             <MapPin className="w-3.5 h-3.5 text-[#C8FF2E] shrink-0" />
-            <span>{userCity}</span>
+            <span className="min-w-0 break-words">{userCity}</span>
           </div>
-          <p className="text-[11px] text-[#A5B0A6]">
+          <p className="text-[11px] text-[#A5B0A6] leading-relaxed">
             Matches and court searches default to this area.
           </p>
         </div>
 
         {/* 7. General Availability */}
-        <div className="p-3.5 rounded-2xl bg-[#141A15] border border-white/5 space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] uppercase font-bold text-[#A5B0A6] tracking-wider block">
+        <div className="p-3.5 rounded-2xl bg-[#141A15] border border-white/5 space-y-1.5 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
+            <span className="text-[10px] uppercase font-bold text-[#A5B0A6] tracking-wider block min-w-0">
               General Availability
             </span>
             <button
               type="button"
               onClick={() => onEditPreferences ? onEditPreferences() : setIsEditModalOpen(true)}
-              className="text-[11px] font-bold text-[#C8FF2E] hover:underline flex items-center gap-1 press-scale"
+              className="min-h-[44px] min-w-[44px] px-2 -my-2 -mr-2 rounded-xl text-[11px] font-bold text-[#C8FF2E] hover:underline inline-flex items-center justify-center gap-1 press-scale shrink-0"
             >
-              <Edit2 className="w-3 h-3" />
+              <Edit2 className="w-3 h-3 shrink-0" />
               <span>Change</span>
             </button>
           </div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#F4F7F0]">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#F4F7F0] min-w-0">
             <Clock className="w-3.5 h-3.5 text-[#C8FF2E] shrink-0" />
-            <span>{localAvailability}</span>
+            <span className="min-w-0 break-words">{localAvailability}</span>
           </div>
-          <p className="text-[11px] text-[#A5B0A6]">
+          <p className="text-[11px] text-[#A5B0A6] leading-relaxed">
             Court reservations, pickup games, and matchmaking align to this time window.
           </p>
         </div>
 
         {/* 7. General Settings */}
-        <div className="space-y-2.5 pt-3">
+        <div className="space-y-2.5 pt-3 min-w-0">
           <div className="px-1">
-            <h3 className="font-display font-bold text-xs uppercase tracking-wider text-[#A5B0A6]">
+            <h3 className="font-display font-bold text-xs uppercase tracking-wider text-[#A5B0A6] leading-snug">
               General Settings
             </h3>
             <p className="text-[11px] text-[#A5B0A6]/70 mt-0.5">
@@ -537,16 +540,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
           {/* Theme Preference Switch Card */}
           {onToggleTheme && (
-            <div className="p-4 rounded-2xl bg-[#141A15] border border-white/5 flex items-center justify-between shadow-sm">
-              <div className="flex items-center gap-3">
+            <div className="p-4 rounded-2xl bg-[#141A15] border border-white/5 flex items-center justify-between gap-3 shadow-sm min-w-0">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
                 <div className="w-10 h-10 rounded-xl bg-[#1C241E] flex items-center justify-center text-[#C8FF2E] shrink-0">
                   {isLightMode ? <Sun className="w-5 h-5 text-[#E29B24]" /> : <Moon className="w-5 h-5 text-[#C8FF2E]" />}
                 </div>
-                <div>
-                  <span className="text-sm font-bold text-[#F4F7F0] block leading-tight">
+                <div className="min-w-0 flex-1">
+                  <span className="text-sm font-bold text-[#F4F7F0] block leading-tight truncate">
                     Light
                   </span>
-                  <span className="text-[11px] text-[#A5B0A6]">
+                  <span className="text-[11px] text-[#A5B0A6] block truncate">
                     {isLightMode ? 'Light mode enabled' : 'Dark mode active'}
                   </span>
                 </div>
@@ -558,24 +561,30 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 aria-checked={isLightMode}
                 onClick={onToggleTheme}
                 aria-label="Toggle Light mode"
-                className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out press-scale ${
-                  isLightMode ? 'bg-[#C8FF2E]' : 'bg-[#1C241E] border border-white/10'
-                }`}
+                className="min-w-[48px] min-h-[44px] inline-flex items-center justify-center shrink-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8FF2E] press-scale"
               >
                 <span
-                  className={`pointer-events-none inline-block h-6 w-6 transform rounded-full shadow-md transition duration-200 ease-in-out ${
-                    isLightMode ? 'translate-x-5 bg-[#0B0F0C]' : 'translate-x-0 bg-[#A5B0A6]'
+                  className={`relative inline-flex h-7 w-12 items-center rounded-full border transition-colors duration-200 ease-in-out ${
+                    isLightMode
+                      ? 'bg-[#C8FF2E] border-[#4D7C0F]/40'
+                      : 'bg-[#263028] border-white/20'
                   }`}
-                />
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full shadow-md transition-transform duration-200 ease-in-out ${
+                      isLightMode ? 'translate-x-6 bg-[#0F1612]' : 'translate-x-1 bg-[#F4F7F0]'
+                    }`}
+                  />
+                </span>
               </button>
             </div>
           )}
         </div>
 
         {/* 8. Account Settings */}
-        <div className="space-y-2.5 pt-4 pb-6">
+        <div className="space-y-2.5 pt-3 pb-4 min-w-0">
           <div className="px-1">
-            <h3 className="font-display font-bold text-xs uppercase tracking-wider text-[#A5B0A6]">
+            <h3 className="font-display font-bold text-xs uppercase tracking-wider text-[#A5B0A6] leading-snug">
               Account Settings
             </h3>
             <p className="text-[11px] text-[#A5B0A6]/70 mt-0.5">
@@ -583,17 +592,17 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </p>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5 min-w-0">
             {isFacilityOwner && (
               <a
                 href="/organizer"
                 className="w-full min-h-[50px] px-4 py-3 rounded-2xl bg-[#C8FF2E] text-[#0B0F0C] hover:bg-[#b8f022] flex items-center justify-between gap-3 text-xs font-black transition-all shadow-[0_0_20px_rgba(200,255,46,0.3)] press-scale"
               >
-                <div className="flex items-center gap-2.5">
-                  <Building2 className="w-4 h-4 text-[#0B0F0C]" />
-                  <span>Switch to Facility Portal</span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Building2 className="w-4 h-4 text-[#0B0F0C] shrink-0" />
+                  <span className="min-w-0 break-words">Switch to Facility Portal</span>
                 </div>
-                <ArrowRight className="w-4 h-4 text-[#0B0F0C]" />
+                <ArrowRight className="w-4 h-4 text-[#0B0F0C] shrink-0" />
               </a>
             )}
 
@@ -601,39 +610,39 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onRequireAuth('Join SportSync', 'Create an account to track your matches, reserve courts, and unlock all features.')}
-                className="w-full h-11 rounded-2xl bg-[#C8FF2E] text-[#0B0F0C] hover:bg-[#d4ff52] flex items-center justify-center gap-2 text-xs font-bold transition-all shadow-[0_4px_16px_rgba(200,255,46,0.25)]"
+                className="w-full min-h-[44px] h-auto px-4 py-2.5 rounded-2xl bg-[#C8FF2E] text-[#0B0F0C] hover:bg-[#d4ff52] flex items-center justify-center gap-2 text-xs font-bold transition-all shadow-[0_4px_16px_rgba(200,255,46,0.25)]"
               >
-                <UserCheck className="w-4 h-4" />
-                <span>Create Account or Sign In</span>
+                <UserCheck className="w-4 h-4 shrink-0" />
+                <span className="min-w-0 break-words text-center">Create Account or Sign In</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => onEditPreferences ? onEditPreferences() : setIsEditModalOpen(true)}
-              className="w-full h-11 rounded-2xl bg-[#141A15] text-[#C8FF2E] hover:bg-[#1C241E] border border-[#C8FF2E]/30 flex items-center justify-center gap-2 text-xs font-bold transition-all press-scale shadow-[0_0_14px_rgba(200,255,46,0.12)]"
+              className="w-full min-h-[44px] h-auto px-4 py-2.5 rounded-2xl bg-[#141A15] text-[#C8FF2E] hover:bg-[#1C241E] border border-[#C8FF2E]/30 flex items-center justify-center gap-2 text-xs font-bold transition-all press-scale shadow-[0_0_14px_rgba(200,255,46,0.12)]"
             >
-              <Sparkles className="w-4 h-4 text-[#C8FF2E]" />
-              <span>Edit Playing Preferences (Sports &amp; City)</span>
+              <Sparkles className="w-4 h-4 text-[#C8FF2E] shrink-0" />
+              <span className="min-w-0 break-words text-center">Edit Playing Preferences (Sports &amp; City)</span>
             </button>
 
             <button
               type="button"
               onClick={onOpenSettings}
-              className="w-full h-11 rounded-2xl bg-[#141A15] text-[#F4F7F0] hover:bg-[#1C241E] border border-white/10 flex items-center justify-center gap-2 text-xs font-bold transition-colors"
+              className="w-full min-h-[44px] h-auto px-4 py-2.5 rounded-2xl bg-[#141A15] text-[#F4F7F0] hover:bg-[#1C241E] border border-white/10 flex items-center justify-center gap-2 text-xs font-bold transition-colors"
             >
-              <Settings className="w-4 h-4 text-[#A5B0A6]" />
-              <span>System &amp; Regional Settings</span>
+              <Settings className="w-4 h-4 text-[#A5B0A6] shrink-0" />
+              <span className="min-w-0 break-words text-center">System &amp; Regional Settings</span>
             </button>
 
             {!isGuest && onLogout && (
               <button
                 type="button"
                 onClick={onLogout}
-                className="w-full h-11 rounded-2xl bg-[#1C241E] text-[#FF5C5C] hover:bg-[#FF5C5C]/10 border border-[#FF5C5C]/20 flex items-center justify-center gap-2 text-xs font-bold transition-colors"
+                className="w-full min-h-[44px] h-auto px-4 py-2.5 rounded-2xl bg-[#1C241E] text-[#FF5C5C] hover:bg-[#FF5C5C]/10 border border-[#FF5C5C]/20 flex items-center justify-center gap-2 text-xs font-bold transition-colors"
               >
-                <LogOut className="w-4 h-4" />
-                <span>Sign Out of {APP_CONFIG.appName}</span>
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span className="min-w-0 break-words text-center">Sign Out of {APP_CONFIG.appName}</span>
               </button>
             )}
           </div>
@@ -642,20 +651,20 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
       {/* Quick Edit Preferences Modal */}
       {isEditModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-md rounded-3xl bg-[#141A15] border border-white/10 p-5 space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 animate-in fade-in duration-200">
+          <div className="w-full max-w-md rounded-3xl bg-[#141A15] border border-white/10 p-4 sm:p-5 space-y-4 max-h-[90dvh] overflow-y-auto no-scrollbar shadow-2xl">
             {/* Modal Header */}
-            <div className="flex items-center justify-between pb-2 border-b border-white/10">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#C8FF2E]" />
-                <h3 className="font-display font-black text-base text-[#F4F7F0]">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <Sparkles className="w-4 h-4 text-[#C8FF2E] shrink-0" />
+                <h3 className="font-display font-black text-base text-[#F4F7F0] truncate">
                   Edit Playing Preferences
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsEditModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-[#1C241E] text-[#A5B0A6] hover:text-white flex items-center justify-center transition-colors"
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#1C241E] text-[#A5B0A6] hover:text-white flex items-center justify-center transition-colors shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -666,7 +675,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               <label className="text-[11px] font-bold text-[#A5B0A6] uppercase tracking-wider block">
                 Preferred Sports ({draftSports.length} selected)
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {AVAILABLE_SPORTS.map((sport) => {
                   const isSelected = draftSports.includes(sport);
                   return (
@@ -674,7 +683,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       key={sport}
                       type="button"
                       onClick={() => toggleDraftSport(sport)}
-                      className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between transition-all ${
+                      className={`min-h-[44px] p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between transition-all ${
                         isSelected
                           ? 'bg-[#1C241E] border-[#C8FF2E] text-[#C8FF2E] shadow-[0_0_10px_rgba(200,255,46,0.2)]'
                           : 'bg-[#0B0F0C] border-white/10 text-[#A5B0A6] hover:text-[#F4F7F0]'
@@ -696,15 +705,15 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               <label className="text-[11px] font-bold text-[#A5B0A6] uppercase tracking-wider block">
                 Home Court Region (Pilot Market)
               </label>
-              <div className="p-3 rounded-2xl bg-[#0B0F0C] border border-[#C8FF2E]/40 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-[#C8FF2E]" />
-                  <div>
-                    <span className="text-xs font-bold text-[#F4F7F0] block">Naga City</span>
-                    <span className="text-[10px] text-[#A5B0A6]">Camarines Sur, Bicol</span>
+              <div className="p-3 rounded-2xl bg-[#0B0F0C] border border-[#C8FF2E]/40 flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <MapPin className="w-4 h-4 text-[#C8FF2E] shrink-0" />
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-[#F4F7F0] block truncate">Naga City</span>
+                    <span className="text-[10px] text-[#A5B0A6] block truncate">Camarines Sur, Bicol</span>
                   </div>
                 </div>
-                <span className="text-[9px] px-2 py-0.5 rounded-full bg-[#C8FF2E]/15 text-[#C8FF2E] border border-[#C8FF2E]/30 font-bold">
+                <span className="text-[9px] px-2 py-0.5 rounded-full bg-[#C8FF2E]/15 text-[#C8FF2E] border border-[#C8FF2E]/30 font-bold shrink-0">
                   Pilot Hub
                 </span>
               </div>
@@ -723,7 +732,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       key={lvl}
                       type="button"
                       onClick={() => setDraftSkill(lvl)}
-                      className={`p-2 rounded-xl border text-xs font-semibold text-center transition-all ${
+                      className={`min-h-[44px] p-2 rounded-xl border text-xs font-semibold text-center transition-all ${
                         isSelected
                           ? 'bg-[#1C241E] border-[#C8FF2E] text-[#C8FF2E]'
                           : 'bg-[#0B0F0C] border-white/10 text-[#A5B0A6]'
@@ -749,7 +758,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       key={opt}
                       type="button"
                       onClick={() => setDraftAvailability(opt)}
-                      className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between text-left transition-all ${
+                      className={`min-h-[44px] p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between text-left transition-all ${
                         isSelected
                           ? 'bg-[#1C241E] border-[#C8FF2E] text-[#C8FF2E] shadow-[0_0_10px_rgba(200,255,46,0.2)]'
                           : 'bg-[#0B0F0C] border-white/10 text-[#A5B0A6] hover:text-[#F4F7F0]'
@@ -771,7 +780,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setIsEditModalOpen(false)}
-                className="flex-1 h-10 rounded-xl bg-[#1C241E] text-xs font-semibold text-[#A5B0A6] hover:text-white transition-colors"
+                className="flex-1 min-h-[44px] h-11 rounded-xl bg-[#1C241E] text-xs font-semibold text-[#A5B0A6] hover:text-white transition-colors"
               >
                 Cancel
               </button>
@@ -779,7 +788,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 type="button"
                 disabled={isSavingPrefs}
                 onClick={handleSavePreferences}
-                className="flex-1 h-10 rounded-xl bg-[#C8FF2E] text-xs font-bold text-[#0B0F0C] hover:bg-[#d4ff52] transition-colors flex items-center justify-center gap-1.5 shadow-[0_0_14px_rgba(200,255,46,0.3)]"
+                className="flex-1 min-h-[44px] h-11 rounded-xl bg-[#C8FF2E] text-xs font-bold text-[#0B0F0C] hover:bg-[#d4ff52] transition-colors flex items-center justify-center gap-1.5 shadow-[0_0_14px_rgba(200,255,46,0.3)]"
               >
                 {isSavingPrefs ? (
                   <>
