@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Trophy, Award } from 'lucide-react';
+import { ArrowLeft, Trophy } from 'lucide-react';
 import { StandingsTable } from '../../design-system/components/StandingsTable';
 import { League, Team } from '../../mock/types';
 
@@ -15,7 +15,7 @@ export const StandingsScreen: React.FC<StandingsScreenProps> = ({
   leagues = [],
 }) => {
   const [activeLeagueId, setActiveLeagueId] = useState(() => leagues[0]?.id || 'naga-cup');
-  const [activeTab, setActiveTab] = useState<'table' | 'scorers' | 'form'>('table');
+  const [activeTab, setActiveTab] = useState<'table' | 'form'>('table');
 
   const league = leagues.find((l) => l.id === activeLeagueId) || leagues[0];
 
@@ -46,7 +46,7 @@ export const StandingsScreen: React.FC<StandingsScreenProps> = ({
             <div className="space-y-1">
               <h3 className="text-base font-bold text-[#F4F7F0]">No Active League Standings</h3>
               <p className="text-xs text-[#A5B0A6] max-w-xs mx-auto">
-                Official Naga City tournament standings and leaderboards will appear here once a league season begins.
+                Official Naga City tournament standings will appear here once a league season begins.
               </p>
             </div>
           </div>
@@ -70,19 +70,18 @@ export const StandingsScreen: React.FC<StandingsScreenProps> = ({
             ))}
           </div>
 
-          {/* 3. Sub Tabs (Table, Top Scorers, Form) */}
+          {/* 3. Sub Tabs (Table, Form) */}
           <div className="px-5 py-2">
             <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#141A15] border border-white/5">
               {[
                 { id: 'table', label: 'League Table' },
-                { id: 'scorers', label: 'Top Scorers' },
                 { id: 'form', label: 'Form Guide' },
               ].map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
                   <button
                     key={tab.id}
-                    onClick={() => setActiveTab(tab.id as 'table' | 'scorers' | 'form')}
+                    onClick={() => setActiveTab(tab.id as 'table' | 'form')}
                     className={`flex-1 py-1.5 text-xs font-semibold rounded-xl text-center transition-all ${
                       isActive
                         ? 'bg-[#1C241E] text-[#C8FF2E] border border-white/10 font-bold'
@@ -103,36 +102,6 @@ export const StandingsScreen: React.FC<StandingsScreenProps> = ({
                 league={league}
                 onSelectTeam={onSelectTeam}
               />
-            )}
-
-            {activeTab === 'scorers' && (
-              <div className="p-4 rounded-2xl bg-[#141A15] border border-white/5 space-y-3">
-                <h3 className="font-display font-bold text-sm text-[#F4F7F0] flex items-center gap-2">
-                  <Award className="w-4 h-4 text-[#C8FF2E]" />
-                  Leaderboard
-                </h3>
-                <div className="divide-y divide-white/5">
-                  {league.topScorers.map((s, idx) => (
-                    <div key={idx} className="flex items-center justify-between py-2.5 text-xs">
-                      <div className="flex items-center gap-2.5">
-                        <span className="font-display font-bold text-xs text-[#A5B0A6] w-5">
-                          #{idx + 1}
-                        </span>
-                        <div>
-                          <span className="font-semibold text-[#F4F7F0] block">{s.player}</span>
-                          <span className="text-[10px] text-[#A5B0A6]">{s.team}</span>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <span className="font-display font-black text-sm text-[#C8FF2E] tabular-nums">
-                          {s.goals} Goals
-                        </span>
-                        <span className="text-[10px] text-[#6F7B71] block">{s.assists} Assists</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
             )}
 
             {activeTab === 'form' && (

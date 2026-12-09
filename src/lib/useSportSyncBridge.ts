@@ -17,7 +17,12 @@ import { getSupabaseClient, isSupabaseConfigured } from './supabase';
 import { updatePlayerProfile } from './services/auth';
 import { markSessionDeleted } from './services/sessions';
 import { addNotification, resetNotificationCache, broadcastNotification } from './notifications';
-import { isGameExpired, isSessionExpired, filterActiveGames } from './utils/gameExpiration';
+import {
+  isGameExpired,
+  isSessionExpired,
+  filterActiveGames,
+  findOverlappingJoinedGame,
+} from './utils/gameExpiration';
 import { buildVenueSummaryFromDb, extractVenueDetails, normalizeVenuePhotos } from './utils/venueDetails';
 import {
   formatManilaDateLabel,
@@ -2131,7 +2136,7 @@ export function useSportSyncBridge() {
           type: 'achievement',
           title: `Level Up! Reached Level ${newLevel}`,
           desc: `Congratulations! You unlocked the title "${newTitle}". Keep playing to climb the ranks!`,
-          linkScreen: 'leaderboard',
+          linkScreen: 'profile',
           recipientId: userProfile.id,
           recipientName: userProfile.name,
           meta: {
@@ -2404,7 +2409,7 @@ export function useSportSyncBridge() {
           type: 'achievement',
           title: `Achievement Claimed: ${item.title}`,
           desc: `You claimed "${item.title}" (+${xpRes.totalEarned} XP)!`,
-          linkScreen: 'leaderboard',
+          linkScreen: 'profile',
           recipientId: userProfile.id,
           recipientName: userProfile.name,
           meta: {
@@ -3395,6 +3400,17 @@ export function useSportSyncBridge() {
           success: false,
           alreadyParticipant: true,
           message: 'You have already joined this match roster.',
+        };
+      }
+
+      // 1b. Prevent joining a game whose schedule and location overlap with an already-joined game
+      const overlappingGame = findOverlappingJoinedGame(targetGame, games, currentUserId, userName);
+      if (overlappingGame) {
+        const overlapMsg = `Schedules will overlap: you already joined "${overlappingGame.title}" at ${overlappingGame.locationName} (${overlappingGame.date}${overlappingGame.time ? ` · ${overlappingGame.time}` : ''}).`;
+        return {
+          success: false,
+          message: overlapMsg,
+          error: overlapMsg,
         };
       }
 

@@ -7,6 +7,11 @@
 
 import type { CommunityGame } from '@/mock/types';
 import type { Session } from '@/types';
+import {
+  parseTimeTo24h,
+  resolveFlexibleDateToManilaISO,
+  toManilaIsoTimestamp,
+} from '@/lib/datetime';
 
 interface TimeComponents {
   hour: number;
@@ -327,4 +332,160 @@ export function filterActiveGames(games: CommunityGame[], sessions?: Session[]):
     const sessionEndTime = g.sessionId ? sessionEndMap.get(g.sessionId) : undefined;
     return !isGameExpired(g, sessionEndTime);
   });
+}
+
+const DEFAULT_GAME_DURATION_MS = 2 * 60 * 60 * 1000;
+
+function normalizeLocationLabel(value?: string | null): string {
+  return (value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+/**
+ * Checks whether two community games take place at the same venue/location.
+ */
+export function isSameGameLocation(gameA: CommunityGame, gameB: CommunityGame): boolean {
+  const venueA = gameA.venueId?.trim();
+  const venueB = gameB.venueId?.trim();
+  if (venueA && venueB && venueA === venueB) {
+    return true;
+  }
+
+  const locA = normalizeLocationLabel(gameA.locationName);
+  const locB = normalizeLocationLabel(gameB.locationName);
+  return Boolean(locA && locB && locA === locB);
+}
+
+/**
+ * Computes [startMs, endMs) for a CommunityGame in epoch milliseconds.
+ * Falls back to a 2-hour duration when no explicit end time is provided.
+ */
+export function getGameTimeWindowMs(
+  game: CommunityGame
+): { startMs: number; endMs: number } | null {
+  let rawDate = (game.date || (game as any).scheduled_date || '').trim();
+  let rawTime = (game.time || (game as any).timeSlot || '').trim();
+
+  if (rawDate.includes('(') && rawDate.includes(')')) {
+    const parenMatch = rawDate.match(/^(.*?)\s*\((.*?)\)$/);
+    if (parenMatch) {
+      rawDate = parenMatch[1].trim();
+      if (!rawTime) rawTime = parenMatch[2].trim();
+    }
+  }
+
+  let startPart = rawTime;
+  let endPart = (game.endTime || (game as any).end_time || '').trim();
+  if (rawTime && /\s[-–]\s/.test(rawTime)) {
+    const [s, e] = rawTime.split(/\s[-–]\s/);
+    startPart = (s || '').trim();
+    if (!endPart && e) endPart = e.trim();
+  }
+
+  const isoDate = resolveFlexibleDateToManilaISO(rawDate);
+
+  let startMs: number | null = null;
+  const candidateStartIso = game.startsAt || (game as any).start_time;
+  if (
+    typeof candidateStartIso === 'string' &&
+    (candidateStartIso.includes('T') || /^\d{4}-\d{2}-\d{2}/.test(candidateStartIso))
+  ) {
+    const parsed = new Date(candidateStartIso).getTime();
+    if (!Number.isNaN(parsed)) startMs = parsed;
+  }
+
+  if (startMs === null && startPart) {
+    const parsedStart = parseTimeTo24h(startPart);
+    if (parsedStart) {
+      const ms = new Date(toManilaIsoTimestamp(isoDate, parsedStart.hhmm)).getTime();
+      if (!Number.isNaN(ms)) startMs = ms;
+    }
+  }
+
+  if (startMs === null) return null;
+
+  let endMs: number | null = null;
+  const candidateEndIso = game.endsAt || (game as any).ends_at;
+  if (
+    typeof candidateEndIso === 'string' &&
+    (candidateEndIso.includes('T') || /^\d{4}-\d{2}-\d{2}/.test(candidateEndIso))
+  ) {
+    const parsed = new Date(candidateEndIso).getTime();
+    if (!Number.isNaN(parsed) && parsed > startMs) endMs = parsed;
+  }
+
+  if (endMs === null && endPart) {
+    const parsedEnd = parseTimeTo24h(endPart);
+    if (parsedEnd) {
+      let ms = new Date(toManilaIsoTimestamp(isoDate, parsedEnd.hhmm)).getTime();
+      if (!Number.isNaN(ms)) {
+        if (ms <= startMs) ms += 24 * 60 * 60 * 1000;
+        endMs = ms;
+      }
+    }
+  }
+
+  return {
+    startMs,
+    endMs: endMs ?? startMs + DEFAULT_GAME_DURATION_MS,
+  };
+}
+
+/**
+ * Checks whether two community games have overlapping schedules.
+ */
+export function doGameSchedulesOverlap(gameA: CommunityGame, gameB: CommunityGame): boolean {
+  const winA = getGameTimeWindowMs(gameA);
+  const winB = getGameTimeWindowMs(gameB);
+  if (winA && winB) {
+    return winA.startMs < winB.endMs && winB.startMs < winA.endMs;
+  }
+
+  const dateA = resolveFlexibleDateToManilaISO(gameA.date);
+  const dateB = resolveFlexibleDateToManilaISO(gameB.date);
+  const timeA = (gameA.time || '').trim().toLowerCase();
+  const timeB = (gameB.time || '').trim().toLowerCase();
+  return Boolean(dateA && dateB && dateA === dateB && timeA && timeB && timeA === timeB);
+}
+
+/**
+ * Finds an active game the user has already joined whose location and schedule
+ * overlap with the target game.
+ */
+export function findOverlappingJoinedGame(
+  targetGame: CommunityGame,
+  allGames: CommunityGame[],
+  userId?: string,
+  userName?: string
+): CommunityGame | null {
+  const cleanUserName = (userName || '').trim().toLowerCase();
+
+  for (const g of allGames) {
+    if (!g || g.id === targetGame.id) continue;
+    if (targetGame.sessionId && g.sessionId && g.sessionId === targetGame.sessionId) continue;
+
+    const status = (g.status || '').toLowerCase();
+    if (
+      status === 'cancelled' ||
+      status === 'completed' ||
+      status === 'ended' ||
+      status === 'expired' ||
+      status === 'revoked' ||
+      isGameExpired(g)
+    ) {
+      continue;
+    }
+
+    const userJoined = Array.isArray(g.members) && g.members.some(
+      (m) =>
+        (cleanUserName && m.name && m.name.trim().toLowerCase() === cleanUserName) ||
+        (userId && m.id && m.id === userId)
+    );
+    if (!userJoined) continue;
+
+    if (isSameGameLocation(targetGame, g) && doGameSchedulesOverlap(targetGame, g)) {
+      return g;
+    }
+  }
+
+  return null;
 }

@@ -4,7 +4,6 @@
 import React from 'react';
 import {
   Settings,
-  Trophy,
   MapPin,
   Sparkles,
   LogOut,
@@ -57,7 +56,6 @@ interface ProfileScreenProps {
   onOpenNotifications?: () => void;
   onSelectGame?: (game: CommunityGame) => void;
   onOpenSettings: () => void;
-  onOpenLeaderboard: () => void;
   onLogout?: () => void;
   onRequireAuth?: (title?: string, message?: string) => void;
   onUpdatePreferences?: (prefs: {
@@ -77,7 +75,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onOpenNotifications,
   onSelectGame,
   onOpenSettings,
-  onOpenLeaderboard,
   onLogout,
   onRequireAuth,
   onUpdatePreferences,
@@ -379,13 +376,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             <h3 className="font-display font-bold text-xs uppercase tracking-wider text-[#A5B0A6] leading-snug min-w-0">
               Career Participation
             </h3>
-            <button
-              onClick={onOpenLeaderboard}
-              className="min-h-[44px] px-2 -my-2 -mr-2 rounded-xl text-xs text-[#C8FF2E] font-semibold inline-flex items-center gap-1 press-scale hover:underline shrink-0"
-            >
-              <Trophy className="w-3.5 h-3.5 shrink-0" />
-              <span>Leaderboard</span>
-            </button>
           </div>
 
           <div className="grid grid-cols-3 gap-2 items-stretch min-w-0">

@@ -73,7 +73,6 @@ export const ShowcasePage: React.FC = () => {
       subtitle: 'Ref B Playmaker level, XP ring, 3-tier podium, dark/light theme, and skeletons',
       screens: [
         { id: 'profile' as ScreenId, name: '23. Playmaker Profile & Stats' },
-        { id: 'leaderboard' as ScreenId, name: '24. 3-Tier Friends Podium' },
         { id: 'settings' as ScreenId, name: '27. Settings & Dark/Light Theme' },
         { id: 'system-states' as ScreenId, name: '28. Empty State & Skeletons' },
       ],

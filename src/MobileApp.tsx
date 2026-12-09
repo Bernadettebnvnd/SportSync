@@ -34,7 +34,6 @@ import { PaymentScreen } from './screens/venues/PaymentScreen';
 import { BookingConfirmationScreen } from './screens/venues/BookingConfirmationScreen';
 import { MyBookingsScreen } from './screens/venues/MyBookingsScreen';
 import { ProfileScreen } from './screens/profile/ProfileScreen';
-import { AchievementsLeaderboardScreen } from './screens/profile/AchievementsLeaderboardScreen';
 import { NotificationsScreen } from './screens/profile/NotificationsScreen';
 import { SearchScreen } from './screens/profile/SearchScreen';
 import { SettingsScreen } from './screens/profile/SettingsScreen';
@@ -88,7 +87,6 @@ export type ScreenId =
   | 'booking-confirmation'
   | 'my-bookings'
   | 'profile'
-  | 'leaderboard'
   | 'notifications'
   | 'search'
   | 'settings'
@@ -1981,7 +1979,6 @@ export const MobileApp: React.FC<MobileAppProps> = ({
               if (!requireAuth('Account Settings', 'Sign in to manage your account settings.')) return;
               navigateTo('settings');
             }}
-            onOpenLeaderboard={() => navigateTo('leaderboard')}
             onLogout={handleLogout}
             onRequireAuth={(title, message) => {
               requireAuth(title || 'Join SportSync', message || 'Create an account or sign in to save your progress.');
@@ -2003,17 +2000,6 @@ export const MobileApp: React.FC<MobileAppProps> = ({
           />
         );
       }
-      case 'leaderboard':
-        return (
-          <AchievementsLeaderboardScreen
-            onBack={goBack}
-            userProfile={bridge.userProfile}
-            badges={bridge.badges}
-            leaderboardPlayers={bridge.leaderboardPlayers}
-            onClaimBadge={bridge.claimBadge}
-            onAwardXp={bridge.awardXp}
-          />
-        );
       case 'notifications':
         return (
           <NotificationsScreen

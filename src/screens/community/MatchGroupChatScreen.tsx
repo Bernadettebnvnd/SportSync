@@ -808,10 +808,6 @@ export const MatchGroupChatScreen: React.FC<MatchGroupChatScreenProps> = ({
     await submitMessageText(textToSend);
   };
 
-  const handleQuickReply = (text: string) => {
-    setInputText(text);
-  };
-
   const handleShareRosterLink = async () => {
     if (!game) return;
     await shareMatch(game, (msg) => {
@@ -1217,26 +1213,12 @@ export const MatchGroupChatScreen: React.FC<MatchGroupChatScreenProps> = ({
             <div ref={messagesEndRef} className="h-px w-full" />
           </div>
 
-          {/* Quick Replies & Input Bar */}
+          {/* Input Bar */}
           <div
-            className={`p-3 bg-[#141A15] border-t border-white/5 space-y-2 shrink-0 ${
+            className={`p-3 bg-[#141A15] border-t border-white/5 shrink-0 ${
               isKeyboardOpen ? 'pb-2' : 'safe-area-bottom-12'
             }`}
           >
-            {/* Quick replies */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              {['On my way! 🏃', 'Bringing bibs', 'Pitch 2 right?', '10 mins away'].map((qr) => (
-                <button
-                  key={qr}
-                  type="button"
-                  onClick={() => handleQuickReply(qr)}
-                  className="px-2.5 py-1 rounded-full bg-[#1C241E] border border-white/10 text-[11px] text-[#A5B0A6] hover:text-white whitespace-nowrap transition-colors"
-                >
-                  {qr}
-                </button>
-              ))}
-            </div>
-
             {/* Input Bar */}
             <form onSubmit={handleSend} className="flex items-center gap-2">
               <input
