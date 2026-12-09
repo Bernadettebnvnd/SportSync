@@ -145,10 +145,13 @@ export const VenueDetailScreen: React.FC<VenueDetailScreenProps> = ({
             <span className="px-2 py-0.5 rounded-full bg-[#1C241E] text-[#F4F7F0] text-[10px] font-semibold border border-white/10">
               {venue.isIndoor ? 'Indoor Facility' : 'Outdoor Grounds'}
             </span>
-            <span className="flex items-center gap-1 text-xs text-[#C8FF2E] font-bold ml-auto">
-              <Star className="w-3.5 h-3.5 fill-[#C8FF2E]" />
-              {venue.rating} ({venue.reviewCount} reviews)
-            </span>
+            {typeof venue.rating === 'number' && venue.rating > 0 && venue.reviewCount > 0 && (
+              <span className="flex items-center gap-1 text-xs text-[#C8FF2E] font-bold ml-auto">
+                <Star className="w-3.5 h-3.5 fill-[#C8FF2E]" />
+                {venue.rating.toFixed(1)} ({venue.reviewCount}{' '}
+                {venue.reviewCount === 1 ? 'review' : 'reviews'})
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2">

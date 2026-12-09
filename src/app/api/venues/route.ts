@@ -111,7 +111,7 @@ export async function POST(request: Request) {
         ? `${rawDescription}${rawDescription ? ' ' : ''}[Owner: ${user.email}]`
         : rawDescription;
 
-    const mergedPaymentInfo: Record<string, any> = {
+    const mergedPaymentInfo: Record<string, unknown> = {
       ...(venue.payment_info && typeof venue.payment_info === 'object' ? venue.payment_info : { accepts_cash: true }),
       accepts_cash: venue.payment_info?.accepts_cash ?? true,
       ...(venue.facility_type ? { facility_type: venue.facility_type } : {}),
@@ -120,7 +120,7 @@ export async function POST(request: Request) {
     };
 
     // 1. Insert venue via Admin client with schema cache resilience
-    const venuePayload: Record<string, any> = {
+    const venuePayload: Record<string, unknown> = {
       owner_id: canonicalUserId,
       name: String(venue.name).trim(),
       slug: uniqueSlug,
@@ -139,6 +139,8 @@ export async function POST(request: Request) {
           : ['pickleball'],
       images: Array.isArray(venue.images) ? venue.images : [],
       payment_info: mergedPaymentInfo,
+      rating: null,
+      review_count: 0,
       is_verified: true,
       inventory_source: venue.inventory_source || 'manual',
     };
@@ -187,7 +189,7 @@ export async function POST(request: Request) {
     }
 
     // 2. Insert courts via Admin client (preserving exact custom hourly rates)
-    const dbCourts = courts.map((c: Record<string, unknown>, idx: number) => ({
+    const dbCourts: Array<Record<string, unknown>> = courts.map((c: Record<string, unknown>, idx: number) => ({
       venue_id: newVenue.id,
       name: String(c?.name || `Court ${idx + 1}`).trim(),
       sport: String(c?.sport || 'pickleball'),
@@ -213,7 +215,7 @@ export async function POST(request: Request) {
       const missing = extractMissingColumn(courtsError);
       console.warn(`[POST /api/venues] courts.${missing || 'unknown'} missing from schema cache, retrying:`, courtsError.message);
       if (missing) {
-        dbCourts.forEach((c: Record<string, any>) => {
+        dbCourts.forEach((c) => {
           delete c[missing];
         });
       }

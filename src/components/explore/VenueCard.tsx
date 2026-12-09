@@ -23,7 +23,8 @@ export function VenueCard({ venue, onLocateOnMap }: VenueCardProps) {
       ? Math.min(...venue.courts.map((c) => c.hourly_rate_cents))
       : 45000;
 
-  const hasVerifiedRatings = typeof venue.rating === 'number' && venue.review_count > 0;
+  const hasVerifiedRatings =
+    typeof venue.rating === 'number' && venue.rating > 0 && venue.review_count > 0;
   const photos = normalizeVenuePhotos(venue);
   const coverUrl = photos[0]?.url;
   const cleanedDescription = cleanVenueDescription(venue.description);

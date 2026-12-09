@@ -1991,6 +1991,12 @@ export function useSportSyncBridge() {
       });
       const details = extractVenueDetails(dbV);
 
+      const hasRealReviews =
+        typeof dbV.rating === 'number' &&
+        dbV.rating > 0 &&
+        typeof dbV.review_count === 'number' &&
+        dbV.review_count > 0;
+
       return {
         id: dbV.id,
         name: dbV.name,
@@ -2001,8 +2007,8 @@ export function useSportSyncBridge() {
         surface: primaryCourt?.floor_type || 'Competition Surface',
         isIndoor: primaryCourt?.is_indoor ?? true,
         pricePerHour: calculatedPrice,
-        rating: dbV.rating || 0,
-        reviewCount: dbV.review_count || 0,
+        rating: hasRealReviews ? dbV.rating! : 0,
+        reviewCount: hasRealReviews ? dbV.review_count : 0,
         image: normalizedPhotos[0]?.url || '',
         images: normalizedPhotos.map((p) => p.url),
         photos: normalizedPhotos,

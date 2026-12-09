@@ -65,8 +65,14 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
       surface: v.courts?.[0]?.floor_type || 'Standard Surface',
       isIndoor: v.courts?.[0]?.is_indoor ?? true,
       pricePerHour: v.courts?.[0]?.hourly_rate_cents ? Math.round(v.courts[0].hourly_rate_cents / 100) : 350,
-      rating: v.rating || 4.8,
-      reviewCount: v.review_count || 0,
+      rating:
+        typeof v.rating === 'number' && v.rating > 0 && typeof v.review_count === 'number' && v.review_count > 0
+          ? v.rating
+          : 0,
+      reviewCount:
+        typeof v.rating === 'number' && v.rating > 0 && typeof v.review_count === 'number' && v.review_count > 0
+          ? v.review_count
+          : 0,
       image: v.images?.[0] || '',
       distanceMiles: 1.0,
       amenities: v.amenities || [],

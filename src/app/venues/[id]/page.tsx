@@ -214,7 +214,8 @@ export default function VenueDetailPage({ params }: VenuePageProps) {
     setIsBookingModalOpen(true);
   };
 
-  const hasVerifiedRating = typeof venue.rating === 'number' && venue.review_count > 0;
+  const hasVerifiedRating =
+    typeof venue.rating === 'number' && venue.rating > 0 && venue.review_count > 0;
 
   return (
     <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-6 sm:space-y-10">

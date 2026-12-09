@@ -29,6 +29,34 @@ async function fetchVenuePhotosSafe(
   return sortVenuePhotos((data as VenuePhoto[]) || []);
 }
 
+async function fetchVenueReviewStatsSafe(
+  client: NonNullable<ReturnType<typeof createAdminClient> | ReturnType<typeof createServerClient>>,
+  venueId: string
+): Promise<{ rating: number | null; review_count: number }> {
+  const { data, error } = await client
+    .from('reviews')
+    .select('rating')
+    .eq('venue_id', venueId);
+
+  if (error || !Array.isArray(data) || data.length === 0) {
+    return { rating: null, review_count: 0 };
+  }
+
+  const validRatings = data
+    .map((row: { rating?: unknown }) => (typeof row.rating === 'number' ? row.rating : Number(row.rating)))
+    .filter((val) => Number.isFinite(val) && val > 0);
+
+  if (validRatings.length === 0) {
+    return { rating: null, review_count: 0 };
+  }
+
+  const sum = validRatings.reduce((acc, r) => acc + r, 0);
+  return {
+    rating: Number((sum / validRatings.length).toFixed(1)),
+    review_count: validRatings.length,
+  };
+}
+
 export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> }
@@ -62,7 +90,10 @@ export async function GET(
       return NextResponse.json({ error: 'Facility not found.' }, { status: 404 });
     }
 
-    const photos = await fetchVenuePhotosSafe(db, venue.id);
+    const [photos, reviewStats] = await Promise.all([
+      fetchVenuePhotosSafe(db, venue.id),
+      fetchVenueReviewStatsSafe(db, venue.id),
+    ]);
     const paymentExtra = (venue.payment_info || {}) as Record<string, unknown>;
     const rateInfo =
       (typeof venue.rate_info === 'string' && venue.rate_info) ||
@@ -84,6 +115,8 @@ export async function GET(
       success: true,
       venue: {
         ...venue,
+        rating: reviewStats.rating,
+        review_count: reviewStats.review_count,
         rate_info: rateInfo,
         court_rules: courtRules,
         photos,
@@ -236,7 +269,10 @@ export async function PATCH(
       );
     }
 
-    const photos = await fetchVenuePhotosSafe(admin, venueId);
+    const [photos, reviewStats] = await Promise.all([
+      fetchVenuePhotosSafe(admin, venueId),
+      fetchVenueReviewStatsSafe(admin, venueId),
+    ]);
     const finalRateInfo =
       (typeof updatedVenue.rate_info === 'string' && updatedVenue.rate_info) ||
       (typeof mergedPaymentInfo.rate_info === 'string' && mergedPaymentInfo.rate_info) ||
@@ -250,6 +286,8 @@ export async function PATCH(
       success: true,
       venue: {
         ...updatedVenue,
+        rating: reviewStats.rating,
+        review_count: reviewStats.review_count,
         rate_info: finalRateInfo,
         court_rules: finalCourtRules,
         photos,

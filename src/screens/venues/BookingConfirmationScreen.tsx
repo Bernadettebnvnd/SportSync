@@ -30,7 +30,7 @@ const FALLBACK_VENUE: Venue = {
   surface: 'Standard Surface',
   isIndoor: true,
   pricePerHour: 350,
-  rating: 4.8,
+  rating: 0,
   reviewCount: 0,
   image: '',
   distanceMiles: 1,

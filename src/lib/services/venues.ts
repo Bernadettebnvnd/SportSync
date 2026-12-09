@@ -85,7 +85,22 @@ export function getLocalStoredVenues(): Venue[] {
   try {
     const raw = localStorage.getItem('sportsync_user_venues');
     if (!raw) return [];
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((v: Venue) => {
+      const isLegacyDefaultRating = v.rating === 4.8 && v.review_count === 42;
+      const hasValidReviews =
+        !isLegacyDefaultRating &&
+        typeof v.rating === 'number' &&
+        v.rating > 0 &&
+        typeof v.review_count === 'number' &&
+        v.review_count > 0;
+      return {
+        ...v,
+        rating: hasValidReviews ? v.rating : undefined,
+        review_count: hasValidReviews ? v.review_count : 0,
+      };
+    });
   } catch {
     return [];
   }
@@ -102,9 +117,58 @@ export function saveLocalStoredVenues(venue: Venue) {
   }
 }
 
+interface VerifiedReviewStats {
+  rating: number | undefined;
+  review_count: number;
+}
+
+async function fetchVerifiedVenueReviewStats(
+  supabase: NonNullable<ReturnType<typeof getSupabaseClient>>,
+  venueIds: string[]
+): Promise<Map<string, VerifiedReviewStats>> {
+  const statsMap = new Map<string, VerifiedReviewStats>();
+  if (venueIds.length === 0) return statsMap;
+
+  try {
+    const { data: reviewRows, error } = await supabase
+      .from('reviews')
+      .select('venue_id, rating')
+      .in('venue_id', venueIds);
+
+    if (error || !Array.isArray(reviewRows)) {
+      return statsMap;
+    }
+
+    const buckets = new Map<string, number[]>();
+    for (const row of reviewRows as Array<{ venue_id?: string; rating?: unknown }>) {
+      if (!row.venue_id) continue;
+      const numericRating = typeof row.rating === 'number' ? row.rating : Number(row.rating);
+      if (!Number.isFinite(numericRating) || numericRating <= 0) continue;
+      const list = buckets.get(row.venue_id) || [];
+      list.push(numericRating);
+      buckets.set(row.venue_id, list);
+    }
+
+    for (const [venueId, ratings] of buckets.entries()) {
+      if (ratings.length > 0) {
+        const sum = ratings.reduce((acc, r) => acc + r, 0);
+        statsMap.set(venueId, {
+          rating: Number((sum / ratings.length).toFixed(1)),
+          review_count: ratings.length,
+        });
+      }
+    }
+  } catch {
+    // Non-fatal if reviews table is not yet created
+  }
+
+  return statsMap;
+}
+
 function enrichVenueWithPhotosAndDetails(
   rawVenue: Venue,
-  photosByVenue?: Map<string, VenuePhoto[]>
+  photosByVenue?: Map<string, VenuePhoto[]>,
+  reviewStatsByVenue?: Map<string, VerifiedReviewStats>
 ): Venue {
   const photos = sortVenuePhotos(
     (photosByVenue?.get(rawVenue.id) || rawVenue.photos || []) as VenuePhoto[]
@@ -126,8 +190,29 @@ function enrichVenueWithPhotosAndDetails(
       ? rawVenue.images
       : [];
 
+  let verifiedRating: number | undefined;
+  let verifiedReviewCount = 0;
+
+  if (reviewStatsByVenue) {
+    const stats = reviewStatsByVenue.get(rawVenue.id);
+    if (stats && stats.review_count > 0 && typeof stats.rating === 'number' && stats.rating > 0) {
+      verifiedRating = stats.rating;
+      verifiedReviewCount = stats.review_count;
+    }
+  } else if (
+    typeof rawVenue.rating === 'number' &&
+    rawVenue.rating > 0 &&
+    typeof rawVenue.review_count === 'number' &&
+    rawVenue.review_count > 0
+  ) {
+    verifiedRating = rawVenue.rating;
+    verifiedReviewCount = rawVenue.review_count;
+  }
+
   return {
     ...rawVenue,
+    rating: verifiedRating,
+    review_count: verifiedReviewCount,
     rate_info: rateInfo,
     court_rules: courtRules,
     photos,
@@ -198,13 +283,21 @@ export async function getVenues(options: VenueFilterOptions = {}): Promise<Venue
       }
     }
 
-    const dbVenues = rawDbVenues.map((v) => enrichVenueWithPhotosAndDetails(v, photosByVenue));
+    const reviewStatsByVenue = await fetchVerifiedVenueReviewStats(supabase, venueIds);
+
+    const dbVenues = rawDbVenues.map((v) =>
+      enrichVenueWithPhotosAndDetails(v, photosByVenue, reviewStatsByVenue)
+    );
 
     // Merge any locally staged user venues so newly created venues always appear
     const combined = [...dbVenues];
     localVenues.forEach((lv) => {
       if (!combined.some((v) => v.id === lv.id || v.name.toLowerCase() === lv.name.toLowerCase())) {
-        combined.push(lv);
+        combined.push({
+          ...lv,
+          rating: undefined,
+          review_count: 0,
+        });
       }
     });
 
@@ -271,7 +364,9 @@ export async function getVenueById(idOrSlug: string): Promise<Venue | null> {
       }
     } catch {}
 
-    return enrichVenueWithPhotosAndDetails(data as Venue, photosByVenue);
+    const reviewStatsByVenue = await fetchVerifiedVenueReviewStats(supabase, [data.id]);
+
+    return enrichVenueWithPhotosAndDetails(data as Venue, photosByVenue, reviewStatsByVenue);
   } catch {
     return localVenue;
   }
@@ -355,6 +450,8 @@ export async function createVenueWithCourts(
   const createdCourts = (json.courts as Court[]) || createdVenue.courts || [];
   const finalVenue: Venue = {
     ...createdVenue,
+    rating: undefined,
+    review_count: 0,
     courts: createdCourts,
   };
 

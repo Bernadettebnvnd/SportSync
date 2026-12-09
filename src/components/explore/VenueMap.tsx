@@ -954,7 +954,9 @@ export function VenueMap({
                       <span className="text-[10px] font-bold text-[#1E4A32] bg-[#E9C46A]/20 px-1.5 py-0.5 rounded-md">
                         Available on SportSync
                       </span>
-                      {typeof activeItem.venue.rating === 'number' && activeItem.venue.review_count > 0 ? (
+                      {typeof activeItem.venue.rating === 'number' &&
+                      activeItem.venue.rating > 0 &&
+                      activeItem.venue.review_count > 0 ? (
                         <div className="flex items-center gap-0.5 text-[10px] font-bold text-[#C87D43] ml-auto">
                           <Star className="w-3 h-3 fill-[#E9C46A] text-[#E9C46A]" />
                           <span>{activeItem.venue.rating.toFixed(1)}</span>
