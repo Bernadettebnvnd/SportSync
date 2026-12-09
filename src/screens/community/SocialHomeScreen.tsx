@@ -32,6 +32,9 @@ interface SocialHomeScreenProps {
   user?: {
     id?: string;
     name: string;
+    username?: string;
+    email?: string;
+    role?: string;
     avatarId: string;
     level: number;
     isGuest?: boolean;
@@ -61,16 +64,16 @@ export const SocialHomeScreen: React.FC<SocialHomeScreenProps> = ({
   const effectiveIsGuest = isGuest || !user?.id || user.isGuest;
   const userName = user?.name || (effectiveIsGuest ? 'Guest' : 'Player');
   const { unreadCount } = useNotifications(
-    !effectiveIsGuest && (user?.id || user?.name || (user as any)?.email)
-      ? { id: user?.id, name: user?.name, email: (user as any)?.email }
+    !effectiveIsGuest && (user?.id || user?.name || user?.email)
+      ? { id: user?.id, name: user?.name, email: user?.email }
       : undefined
   );
 
   const isFacilityOwner =
     !effectiveIsGuest &&
-    ((user as any)?.role === 'venue_owner' ||
-      (user as any)?.role === 'organizer' ||
-      (user as any)?.role === 'facility_owner' ||
+    (user?.role === 'venue_owner' ||
+      user?.role === 'organizer' ||
+      user?.role === 'facility_owner' ||
       (typeof window !== 'undefined' &&
         (localStorage.getItem('sportsync_user_role') === 'venue_owner' ||
           localStorage.getItem('sportsync_user_role') === 'organizer' ||
@@ -91,7 +94,7 @@ export const SocialHomeScreen: React.FC<SocialHomeScreenProps> = ({
       // Tab filter
       if (activeTab === 'my_games') {
         const uName = (userName || '').trim().toLowerCase();
-        const uUsername = ((user as any)?.username || '').trim().toLowerCase();
+        const uUsername = (user?.username || '').trim().toLowerCase();
         const uId = user?.id;
         const isMember = Boolean(
           game.members?.some((m) =>
@@ -102,7 +105,8 @@ export const SocialHomeScreen: React.FC<SocialHomeScreenProps> = ({
             )
           )
         );
-        const hostTagMatch = game.notes?.match(/\[HOST:(.*?)\]/i) || (game as any).description?.match(/\[HOST:(.*?)\]/i);
+        const rawDescription = (game as CommunityGame & { description?: string }).description;
+        const hostTagMatch = game.notes?.match(/\[HOST:(.*?)\]/i) || rawDescription?.match(/\[HOST:(.*?)\]/i);
         const taggedHost = hostTagMatch ? hostTagMatch[1].trim().toLowerCase() : '';
         const isHost = Boolean(
           (game.hostId && uId && game.hostId === uId) ||
@@ -126,8 +130,9 @@ export const SocialHomeScreen: React.FC<SocialHomeScreenProps> = ({
       } else if (activeTab === 'hosting') {
         const uId = user?.id;
         const uName = (userName || '').trim().toLowerCase();
-        const uUsername = ((user as any)?.username || '').trim().toLowerCase();
-        const hostTagMatch = game.notes?.match(/\[HOST:(.*?)\]/i) || (game as any).description?.match(/\[HOST:(.*?)\]/i);
+        const uUsername = (user?.username || '').trim().toLowerCase();
+        const rawDescription = (game as CommunityGame & { description?: string }).description;
+        const hostTagMatch = game.notes?.match(/\[HOST:(.*?)\]/i) || rawDescription?.match(/\[HOST:(.*?)\]/i);
         const taggedHost = hostTagMatch ? hostTagMatch[1].trim().toLowerCase() : '';
         const isHost = Boolean(
           (game.hostId && uId && game.hostId === uId) ||
@@ -139,19 +144,24 @@ export const SocialHomeScreen: React.FC<SocialHomeScreenProps> = ({
         if (!isHost) return false;
       }
 
-      if (activeTab === 'discover' && game.visibility === 'Invite') {
-        const name = (userName || '').trim().toLowerCase();
-        const id = user?.id;
-        const isHost = Boolean(
-          (game.hostName && name && game.hostName.trim().toLowerCase() === name) ||
-          (game.hostId && id && game.hostId === id)
-        );
-        const isInvited = Boolean(
-          game.invitedPlayers?.some(
-            (ip) => (name && ip.name.trim().toLowerCase() === name) || (id && ip.id && ip.id === id)
-          )
-        );
-        if (!isHost && !isInvited) return false;
+      if (activeTab === 'discover') {
+        if (game.status === 'full' || (game.spotsTotal !== null && game.spotsJoined >= game.spotsTotal)) {
+          return false;
+        }
+        if (game.visibility === 'Invite') {
+          const name = (userName || '').trim().toLowerCase();
+          const id = user?.id;
+          const isHost = Boolean(
+            (game.hostName && name && game.hostName.trim().toLowerCase() === name) ||
+            (game.hostId && id && game.hostId === id)
+          );
+          const isInvited = Boolean(
+            game.invitedPlayers?.some(
+              (ip) => (name && ip.name.trim().toLowerCase() === name) || (id && ip.id && ip.id === id)
+            )
+          );
+          if (!isHost && !isInvited) return false;
+        }
       }
 
       // Sport filter

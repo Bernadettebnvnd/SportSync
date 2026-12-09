@@ -191,7 +191,7 @@ export async function getOpenPlaySessions(venueId?: string): Promise<Session[]> 
     let query = supabase
       .from('sessions')
       .select('*')
-      .in('status', ['active', 'upcoming']);
+      .in('status', ['active', 'upcoming', 'full']);
 
     if (venueId) {
       query = query.eq('venue_id', venueId);

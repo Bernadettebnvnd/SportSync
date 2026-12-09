@@ -960,6 +960,13 @@ export function useSportSyncBridge() {
             hostAvatar: resolvedHostAvatar,
             spotsTotal: resolvedSessionCap,
             spotsJoined: initialSpotsJoined,
+            status: (
+              s.status === 'full' || (resolvedSessionCap !== null && initialSpotsJoined >= resolvedSessionCap)
+                ? 'full'
+                : s.status === 'active'
+                ? 'upcoming'
+                : s.status || 'upcoming'
+            ) as CommunityGame['status'],
             pricePerPlayer: Math.round((s.fee_cents || 0) / 100),
             notes: cleanSessionNotes || 'Verified SportSync session',
             isPublic: s.visibility ? s.visibility !== 'Invite' : true,
@@ -974,6 +981,7 @@ export function useSportSyncBridge() {
             const nextGame = updatedExisting[idx];
             if (!nextGame || prevGame.id !== nextGame.id) return false;
             if (prevGame.spotsJoined !== nextGame.spotsJoined) return false;
+            if (prevGame.status !== nextGame.status) return false;
             if (prevGame.hostName !== nextGame.hostName) return false;
             if (prevGame.locationName !== nextGame.locationName) return false;
             if (prevGame.locationDetails !== nextGame.locationDetails) return false;
@@ -1076,6 +1084,16 @@ export function useSportSyncBridge() {
                 const combinedMembers = Array.from(combinedMembersMap.values());
                 const updatedSpots = combinedMembers.length;
 
+                const nextTotal = remoteGame.spotsTotal !== undefined ? remoteGame.spotsTotal : g.spotsTotal;
+                const nextJoined =
+                  nextTotal === null
+                    ? updatedSpots
+                    : Math.min(nextTotal as number, updatedSpots);
+                const nextStatus =
+                  remoteGame.status === 'full' || (nextTotal !== null && nextJoined >= (nextTotal as number))
+                    ? 'full'
+                    : remoteGame.status || g.status;
+
                 const updated = {
                   ...g,
                   notes: remoteGame.notes !== undefined ? remoteGame.notes : g.notes,
@@ -1083,14 +1101,9 @@ export function useSportSyncBridge() {
                   hostName: remoteGame.hostName || g.hostName,
                   hostAvatar: remoteGame.hostAvatar || g.hostAvatar,
                   hostId: remoteGame.hostId || g.hostId,
-                  spotsTotal: remoteGame.spotsTotal !== undefined ? remoteGame.spotsTotal : g.spotsTotal,
-                  spotsJoined:
-                    (remoteGame.spotsTotal !== undefined ? remoteGame.spotsTotal : g.spotsTotal) === null
-                      ? updatedSpots
-                      : Math.min(
-                          (remoteGame.spotsTotal !== undefined ? remoteGame.spotsTotal : g.spotsTotal) as number,
-                          updatedSpots
-                        ),
+                  spotsTotal: nextTotal,
+                  spotsJoined: nextJoined,
+                  status: nextStatus,
                   members: combinedMembers,
                 };
                 updatedMatch = updated;
@@ -1324,6 +1337,16 @@ export function useSportSyncBridge() {
                 });
                 const allMembers = Array.from(membersMap.values());
                 const spotsJoined = allMembers.length;
+                const resolvedCap =
+                  dbSession.max_players === null || dbSession.max_players === undefined
+                    ? g.spotsTotal
+                    : Number(dbSession.max_players);
+                const resolvedStatus =
+                  dbSession.status === 'full' || (resolvedCap !== null && spotsJoined >= resolvedCap)
+                    ? 'full'
+                    : dbSession.status === 'active'
+                    ? 'upcoming'
+                    : (dbSession.status as CommunityGame['status']) || g.status;
 
                 const locTagMatch = dbSession.description?.match(/\[(?:LOCATION|LOC):(.*?)\]/i);
                 const taggedLoc = locTagMatch ? locTagMatch[1].trim() : '';
@@ -1351,7 +1374,9 @@ export function useSportSyncBridge() {
                   hostName: resolvedHostName,
                   hostAvatar: resolvedHostAvatar,
                   hostId: dbSession.host_id || g.hostId,
+                  spotsTotal: resolvedCap,
                   spotsJoined,
+                  status: resolvedStatus,
                   members: allMembers,
                 };
               })
@@ -1475,9 +1500,42 @@ export function useSportSyncBridge() {
               if (isDelete && sId) {
                 handleRemoteGameDeleted(sId);
               } else if (sId) {
+                if (payload?.new) {
+                  const newRow = payload.new;
+                  const newStatus: CommunityGame['status'] =
+                    newRow.status === 'full' ||
+                    (newRow.max_players !== null &&
+                      newRow.max_players !== undefined &&
+                      typeof newRow.current_players_count === 'number' &&
+                      newRow.current_players_count >= Number(newRow.max_players))
+                      ? 'full'
+                      : newRow.status === 'active'
+                      ? 'upcoming'
+                      : newRow.status || 'upcoming';
+
+                  setGames((prev) =>
+                    prev.map((g) => {
+                      if (g.id !== sId && g.sessionId !== sId) return g;
+                      return {
+                        ...g,
+                        status: newStatus,
+                        spotsTotal:
+                          newRow.max_players !== undefined
+                            ? newRow.max_players === null
+                              ? null
+                              : Number(newRow.max_players)
+                            : g.spotsTotal,
+                        spotsJoined:
+                          typeof newRow.current_players_count === 'number'
+                            ? newRow.current_players_count
+                            : g.spotsJoined,
+                      };
+                    })
+                  );
+                }
                 try { store.refreshSessions?.(); } catch {}
                 syncSessionRoster(sId, true);
-                // Also fetch /api/games to seamlessly pull the newly created session
+                // Also fetch /api/games to seamlessly pull new or updated sessions
                 fetch('/api/games')
                   .then((res) => res.json())
                   .then((data) => {
@@ -1487,8 +1545,16 @@ export function useSportSyncBridge() {
                         let changed = false;
                         data.games.forEach((incoming: CommunityGame) => {
                           if (!incoming || !incoming.id || isMockGame(incoming) || isGameExpired(incoming)) return;
-                          if (!existingMap.has(incoming.id) && (!incoming.sessionId || !existingMap.has(incoming.sessionId))) {
+                          const prevMatch = existingMap.get(incoming.id) || (incoming.sessionId ? existingMap.get(incoming.sessionId) : undefined);
+                          if (!prevMatch) {
                             existingMap.set(incoming.id, incoming);
+                            changed = true;
+                          } else if (
+                            prevMatch.status !== incoming.status ||
+                            prevMatch.spotsJoined !== incoming.spotsJoined ||
+                            prevMatch.spotsTotal !== incoming.spotsTotal
+                          ) {
+                            existingMap.set(prevMatch.id, { ...prevMatch, ...incoming, id: prevMatch.id });
                             changed = true;
                           }
                         });
@@ -1663,6 +1729,7 @@ export function useSportSyncBridge() {
                   if (prevG.locationName !== nextG.locationName) return false;
                   if (prevG.locationDetails !== nextG.locationDetails) return false;
                   if (prevG.spotsTotal !== nextG.spotsTotal || prevG.spotsJoined !== nextG.spotsJoined) return false;
+                  if (prevG.status !== nextG.status) return false;
                   if (prevG.pricePerPlayer !== nextG.pricePerPlayer) return false;
                   if (prevG.notes !== nextG.notes) return false;
                   if (prevG.venueSummary?.coverPhoto !== nextG.venueSummary?.coverPhoto) return false;
@@ -3415,7 +3482,7 @@ export function useSportSyncBridge() {
       }
 
       // 2. Check if roster is full (null capacity = unlimited / open to all)
-      if (targetGame.spotsTotal !== null && targetGame.spotsJoined >= targetGame.spotsTotal) {
+      if (targetGame.status === 'full' || (targetGame.spotsTotal !== null && targetGame.spotsJoined >= targetGame.spotsTotal)) {
         return {
           success: false,
           message: 'This game roster is already full.',
@@ -3591,11 +3658,13 @@ export function useSportSyncBridge() {
               };
             }
 
-            // Update current players count in session
+            // Update current players count and status in session
+            const nextDbStatus =
+              targetGame.spotsTotal !== null && nextSpots >= targetGame.spotsTotal ? 'full' : 'active';
             try {
               await supabase
                 .from('sessions')
-                .update({ current_players_count: nextSpots, updated_at: nowIso })
+                .update({ current_players_count: nextSpots, status: nextDbStatus, updated_at: nowIso })
                 .eq('id', sessionIdForDb);
             } catch {}
           }
@@ -3616,9 +3685,14 @@ export function useSportSyncBridge() {
         : [...targetGame.members, { name: userName, avatar: userAvatar, id: userProfile.id }];
 
       const rawNextJoined = Math.max(nextMembers.length, targetGame.spotsJoined + (alreadyHasMember ? 0 : 1));
+      const nextSpotsJoined =
+        targetGame.spotsTotal === null ? rawNextJoined : Math.min(targetGame.spotsTotal, rawNextJoined);
+      const nextGameStatus: CommunityGame['status'] =
+        targetGame.spotsTotal !== null && nextSpotsJoined >= targetGame.spotsTotal ? 'full' : 'upcoming';
       const updatedGame: CommunityGame = {
         ...targetGame,
-        spotsJoined: targetGame.spotsTotal === null ? rawNextJoined : Math.min(targetGame.spotsTotal, rawNextJoined),
+        spotsJoined: nextSpotsJoined,
+        status: nextGameStatus,
         members: nextMembers,
       };
 
@@ -3683,12 +3757,35 @@ export function useSportSyncBridge() {
           const apiData = await apiRes.json();
           if (!apiRes.ok || !apiData.success) {
             console.warn('[SportSyncBridge] API invitation acceptance warning:', apiData?.error);
-            // If the game was officially deleted/cancelled, abort
-            if (apiData?.error === 'Event No Longer Available' || apiRes.status === 410) {
+            // If the game was deleted/cancelled (410) or filled concurrently (409), roll back optimistic join
+            if (
+              apiData?.error === 'Event No Longer Available' ||
+              apiRes.status === 410 ||
+              apiRes.status === 409 ||
+              apiRes.status === 403
+            ) {
+              setGames((prev) =>
+                prev.map((g) => {
+                  const isTarget =
+                    g.id === gameId ||
+                    (targetGame.sessionId && g.sessionId === targetGame.sessionId);
+                  if (!isTarget) return g;
+                  return apiRes.status === 409
+                    ? {
+                        ...targetGame,
+                        status: 'full',
+                        spotsJoined: targetGame.spotsTotal ?? targetGame.spotsJoined,
+                      }
+                    : targetGame;
+                })
+              );
+              if (sessionIdForDb || gameId) {
+                syncSessionRoster(sessionIdForDb || gameId, true);
+              }
               return {
                 success: false,
-                error: apiData.error,
-                message: apiData.error,
+                error: apiData?.error || 'This match roster is already full.',
+                message: apiData?.error || 'This match roster is already full.',
               };
             }
           } else if (apiData.game) {

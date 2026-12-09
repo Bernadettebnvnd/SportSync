@@ -301,7 +301,7 @@ export interface Session {
   max_players: number | null;
   current_players_count: number;
   rotation_format: string;
-  status: 'upcoming' | 'active' | 'completed' | 'cancelled';
+  status: 'upcoming' | 'active' | 'full' | 'completed' | 'cancelled';
   visibility?: 'Public' | 'Friends' | 'Invite';
   invite_code?: string;
   invited_players?: Array<{ id: string; name: string }>;

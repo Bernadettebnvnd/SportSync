@@ -519,7 +519,7 @@ export async function GET(req: NextRequest) {
     const { data: sessions, error } = await supabase
       .from('sessions')
       .select('*')
-      .in('status', ['active', 'upcoming'])
+      .in('status', ['active', 'upcoming', 'full'])
       .order('start_time', { ascending: true });
 
     if (error) {
@@ -766,6 +766,13 @@ export async function GET(req: NextRequest) {
           hostAvatar: resolvedHostAvatar,
           spotsTotal: resolvedMaxPlayers,
           spotsJoined,
+          status: (
+            s.status === 'full' || (resolvedMaxPlayers !== null && spotsJoined >= resolvedMaxPlayers)
+              ? 'full'
+              : s.status === 'active'
+              ? 'upcoming'
+              : s.status || 'upcoming'
+          ) as CommunityGame['status'],
           pricePerPlayer: Math.round((s.fee_cents || 0) / 100),
           notes: cleanNotes || 'Verified SportSync match',
           isPublic: s.visibility ? s.visibility !== 'Invite' : true,

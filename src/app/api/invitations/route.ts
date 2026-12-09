@@ -321,7 +321,7 @@ export async function GET(req: NextRequest) {
       const { data: sessions, error } = await supabase
         .from('sessions')
         .select('*')
-        .in('status', ['active', 'upcoming'])
+        .in('status', ['active', 'upcoming', 'full'])
         .order('start_time', { ascending: true });
 
       if (error) {
@@ -1251,11 +1251,17 @@ export async function POST(req: NextRequest) {
       );
       const maxPlayers = dbSession.max_players === null || dbSession.max_players === undefined ? null : Number(dbSession.max_players);
 
-      if (!alreadyInQueue && maxPlayers !== null && activeQueueRows.length >= maxPlayers) {
+      if (!alreadyInQueue && (dbSession.status === 'full' || (maxPlayers !== null && activeQueueRows.length >= maxPlayers))) {
+        if (dbSession.status !== 'full' && maxPlayers !== null && activeQueueRows.length >= maxPlayers) {
+          await supabase
+            .from('sessions')
+            .update({ status: 'full', current_players_count: maxPlayers, updated_at: nowIso })
+            .eq('id', dbSession.id);
+        }
         return NextResponse.json(
           {
             success: false,
-            error: `Cannot join match: The roster is already full (${maxPlayers}/${maxPlayers} players).`,
+            error: `Cannot join match: The roster is already full (${maxPlayers ?? activeQueueRows.length}/${maxPlayers ?? activeQueueRows.length} players).`,
           },
           { status: 409 }
         );
@@ -1293,20 +1299,50 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: queueErr.message }, { status: 500 });
       }
 
-      // Query authoritative DB queues count & roster members after join
+      // Query authoritative DB queues count & roster members ordered by join time to prevent concurrent over-joining
       const { data: postQueueRows, error: postQueueErr } = await supabase
         .from('queues')
-        .select('user_id, partner_names, user:users(id, full_name, nickname, avatar_url)')
+        .select('id, user_id, partner_names, joined_at, user:users(id, full_name, nickname, avatar_url)')
         .eq('session_id', dbSession.id)
-        .neq('status', 'cancelled');
+        .neq('status', 'cancelled')
+        .order('joined_at', { ascending: true })
+        .order('id', { ascending: true });
 
       if (postQueueErr) {
         console.error('[/api/invitations POST accept] post-join queues fetch error:', postQueueErr);
         return NextResponse.json({ success: false, error: postQueueErr.message }, { status: 500 });
       }
 
+      const sortedPostRows = Array.isArray(postQueueRows) ? postQueueRows : [];
+      if (!alreadyInQueue && maxPlayers !== null && sortedPostRows.length > maxPlayers) {
+        const myIndex = sortedPostRows.findIndex(
+          (q: { user_id?: string | null }) =>
+            q.user_id === authUser.id || (Boolean(authUser.auth_id) && q.user_id === authUser.auth_id)
+        );
+        if (myIndex === -1 || myIndex >= maxPlayers) {
+          // Concurrent joiner claimed the last slot first; roll back our queue entry
+          await supabase
+            .from('queues')
+            .delete()
+            .eq('session_id', dbSession.id)
+            .eq('user_id', authUser.id);
+          await supabase
+            .from('sessions')
+            .update({ current_players_count: maxPlayers, status: 'full', updated_at: nowIso })
+            .eq('id', dbSession.id);
+          return NextResponse.json(
+            {
+              success: false,
+              error: `Cannot join match: The roster is already full (${maxPlayers}/${maxPlayers} players).`,
+            },
+            { status: 409 }
+          );
+        }
+      }
+
+      const cappedPostRows = maxPlayers === null ? sortedPostRows : sortedPostRows.slice(0, maxPlayers);
       const dbMembersMap = new Map<string, CommunityGame['members'][number]>();
-      (postQueueRows || []).forEach((q: any) => {
+      cappedPostRows.forEach((q: any) => {
         const uObj = Array.isArray(q.user) ? q.user[0] : q.user;
         const mName = uObj?.full_name || uObj?.nickname || (q.partner_names && q.partner_names[0]) || 'Player';
         const mId = q.user_id || uObj?.id || undefined;
@@ -1322,10 +1358,11 @@ export async function POST(req: NextRequest) {
 
       const finalMembers = Array.from(dbMembersMap.values());
       const finalSpotsJoined = maxPlayers === null ? finalMembers.length : Math.min(maxPlayers, finalMembers.length);
+      const nextDbStatus = maxPlayers !== null && finalSpotsJoined >= maxPlayers ? 'full' : 'active';
 
       const { error: updateErr } = await supabase
         .from('sessions')
-        .update({ current_players_count: finalSpotsJoined, updated_at: nowIso })
+        .update({ current_players_count: finalSpotsJoined, status: nextDbStatus, updated_at: nowIso })
         .eq('id', dbSession.id);
 
       if (updateErr) {
@@ -1486,6 +1523,7 @@ export async function POST(req: NextRequest) {
           id: dbSession.id,
           sessionId: dbSession.id,
           spotsJoined: finalSpotsJoined,
+          status: nextDbStatus === 'full' ? 'full' : 'upcoming',
           members: finalMembers,
         },
       });
@@ -1558,9 +1596,11 @@ export async function POST(req: NextRequest) {
       });
 
       const nextSpots = typeof remainingAfterRemove === 'number' ? remainingAfterRemove : updatedMembers.length;
+      const removeMaxPlayers = dbSession.max_players === null || dbSession.max_players === undefined ? null : Number(dbSession.max_players);
+      const nextRemoveStatus = removeMaxPlayers !== null && nextSpots >= removeMaxPlayers ? 'full' : 'active';
       const { error: updErr } = await supabase
         .from('sessions')
-        .update({ current_players_count: nextSpots, updated_at: nowIso })
+        .update({ current_players_count: nextSpots, status: nextRemoveStatus, updated_at: nowIso })
         .eq('id', dbSession.id);
 
       if (updErr) {
@@ -1570,7 +1610,13 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        game: { ...game, sessionId: dbSession.id, spotsJoined: nextSpots, members: updatedMembers },
+        game: {
+          ...game,
+          sessionId: dbSession.id,
+          spotsJoined: nextSpots,
+          status: nextRemoveStatus === 'full' ? 'full' : 'upcoming',
+          members: updatedMembers,
+        },
         spotsJoined: nextSpots,
       });
     }
@@ -1595,10 +1641,12 @@ export async function POST(req: NextRequest) {
 
       const updatedMembers = (game.members || []).filter((m) => m.id !== authUser.id);
       const nextSpots = typeof remainingAfterLeave === 'number' ? remainingAfterLeave : updatedMembers.length;
+      const leaveMaxPlayers = dbSession.max_players === null || dbSession.max_players === undefined ? null : Number(dbSession.max_players);
+      const nextLeaveStatus = leaveMaxPlayers !== null && nextSpots >= leaveMaxPlayers ? 'full' : 'active';
 
       const { error: updErr } = await supabase
         .from('sessions')
-        .update({ current_players_count: nextSpots, updated_at: nowIso })
+        .update({ current_players_count: nextSpots, status: nextLeaveStatus, updated_at: nowIso })
         .eq('id', dbSession.id);
 
       if (updErr) {
@@ -1608,7 +1656,13 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        game: { ...game, sessionId: dbSession.id, spotsJoined: nextSpots, members: updatedMembers },
+        game: {
+          ...game,
+          sessionId: dbSession.id,
+          spotsJoined: nextSpots,
+          status: nextLeaveStatus === 'full' ? 'full' : 'upcoming',
+          members: updatedMembers,
+        },
         spotsJoined: nextSpots,
       });
     }
@@ -1693,10 +1747,12 @@ export async function POST(req: NextRequest) {
         : (game.members || []).filter((m) => m.id !== authUser.id);
 
       const finalCount = typeof remainingHostToggle === 'number' ? remainingHostToggle : updatedMembers.length;
+      const hostCap = dbSession.max_players === null || dbSession.max_players === undefined ? null : Number(dbSession.max_players);
+      const nextToggleStatus = hostCap !== null && finalCount >= hostCap ? 'full' : 'active';
 
       const { error: updErr } = await supabase
         .from('sessions')
-        .update({ current_players_count: finalCount, updated_at: nowIso })
+        .update({ current_players_count: finalCount, status: nextToggleStatus, updated_at: nowIso })
         .eq('id', dbSession.id);
 
       if (updErr) {
@@ -1706,7 +1762,13 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        game: { ...game, sessionId: dbSession.id, spotsJoined: finalCount, members: updatedMembers },
+        game: {
+          ...game,
+          sessionId: dbSession.id,
+          spotsJoined: finalCount,
+          status: nextToggleStatus === 'full' ? 'full' : 'upcoming',
+          members: updatedMembers,
+        },
         spotsJoined: finalCount,
         isParticipating: participate,
       });

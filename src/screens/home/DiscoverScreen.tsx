@@ -20,7 +20,7 @@ import {
 import { UserAvatar, toAvatarId } from '../../illustrations/Avatars';
 import { VenueCard } from '../../design-system/components/VenueCard';
 import { MatchCard } from '../../design-system/components/MatchCard';
-import { Venue, CommunityGame } from '../../mock/types';
+import { Venue, CommunityGame, Match } from '../../mock/types';
 import { APP_CONFIG } from '../../config/appConfig';
 import { SportIcon } from '../../illustrations/SportIcons';
 import { STANDARDIZED_SPORTS } from '../../config/sports';
@@ -50,11 +50,12 @@ interface DiscoverScreenProps {
   onNavigateToPlay: () => void;
   onNavigateToVenues: (filters?: { query?: string; sport?: string; city?: string }) => void;
   onCreateGame?: () => void;
-  onSelectMatch?: (match: any) => void;
+  onSelectMatch?: (match: Match) => void;
   user?: {
     id?: string;
     name: string;
     username?: string;
+    email?: string;
     avatarId: string;
     level: number;
     isGuest?: boolean;
@@ -86,7 +87,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
   const effectiveIsGuest = isGuest || !user?.id || user.isGuest;
   const effectiveUserName = user?.name || currentUser.full_name;
   const effectiveUserId = user?.id || currentUser.id;
-  const effectiveUserEmail = (user as any)?.email || currentUser.email;
+  const effectiveUserEmail = user?.email || currentUser.email;
   const { unreadCount } = useNotifications(
     !effectiveIsGuest && (effectiveUserName || effectiveUserId || effectiveUserEmail)
       ? { id: effectiveUserId, name: effectiveUserName, email: effectiveUserEmail }
@@ -125,7 +126,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
         const sportLower = activeSport.toLowerCase();
         const primaryMatch = v.sport.toLowerCase().includes(sportLower);
         const featuredMatch = v.featuredSports?.some((s) => s.toLowerCase().includes(sportLower));
-        const courtsMatch = v.courts?.some((c: any) => c.sport?.toLowerCase().includes(sportLower));
+        const courtsMatch = v.courts?.some((c: { sport?: string }) => c.sport?.toLowerCase().includes(sportLower));
         if (!primaryMatch && !featuredMatch && !courtsMatch) return false;
       }
       return true;
@@ -138,6 +139,9 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
     return games.filter((g) => {
       if (!g || !g.id || seenIds.has(g.id)) return false;
       if (isGameExpired(g)) return false;
+      if (g.status === 'full' || (g.spotsTotal !== null && g.spotsJoined >= g.spotsTotal)) {
+        return false;
+      }
       if (activeSport !== 'All' && !g.sport.toLowerCase().includes(activeSport.toLowerCase())) {
         return false;
       }

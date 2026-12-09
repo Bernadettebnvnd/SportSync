@@ -29,6 +29,9 @@ export const FindGamesScreen: React.FC<FindGamesScreenProps> = ({
     return games.filter((g) => {
       if (!g || !g.id || seenIds.has(g.id)) return false;
       if (isGameExpired(g)) return false;
+      if (g.status === 'full' || (g.spotsTotal !== null && g.spotsJoined >= g.spotsTotal)) {
+        return false;
+      }
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
