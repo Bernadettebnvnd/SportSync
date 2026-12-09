@@ -23,6 +23,7 @@ import { APP_CONFIG } from '../../config/appConfig';
 import { SportIcon } from '../../illustrations/SportIcons';
 import { copyToClipboard } from '../../lib/shareUtils';
 import { FacilityPhotoGallery } from '@/components/venues/FacilityPhotoGallery';
+import { formatTime12h } from '@/lib/datetime';
 import {
   cleanVenueDescription,
   extractVenueDetails,
@@ -257,7 +258,7 @@ export const VenueDetailScreen: React.FC<VenueDetailScreenProps> = ({
                         : 'bg-[#1C241E] text-[#F4F7F0] border-white/10 hover:border-white/20'
                     }`}
                   >
-                    {slot}
+                    {formatTime12h(slot)}
                   </button>
                 );
               })}

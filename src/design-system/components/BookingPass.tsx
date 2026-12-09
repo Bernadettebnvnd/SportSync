@@ -3,6 +3,7 @@ import { Calendar, MapPin, QrCode, Share2, CheckCircle2 } from 'lucide-react';
 import { Venue } from '../../mock/types';
 import { APP_CONFIG } from '../../config/appConfig';
 import { Button } from './Button';
+import { formatTime12h } from '@/lib/datetime';
 
 interface BookingPassProps {
   bookingId?: string;
@@ -91,7 +92,7 @@ export const BookingPass: React.FC<BookingPassProps> = ({
             <span className="text-[10px] uppercase tracking-wider text-[#6F7B71] font-semibold block mb-0.5">
               Time Window
             </span>
-            <span className="font-display font-bold text-sm text-[#F4F7F0]">{timeSlot}</span>
+            <span className="font-display font-bold text-sm text-[#F4F7F0]">{formatTime12h(timeSlot)}</span>
           </div>
         </div>
 

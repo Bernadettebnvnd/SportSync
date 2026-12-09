@@ -5,6 +5,7 @@ import { Venue, Court, Session, MatchFormat, PaymentMethod, PaymentCategory } fr
 import { useMatchiStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { formatCurrency, calculateBookingFees, getPaymentMethodName } from '@/lib/utils';
+import { formatTime12h } from '@/lib/datetime';
 import {
   X,
   CreditCard,
@@ -508,7 +509,7 @@ export function BookingModal({
                               : 'bg-white text-[#65756B] border-[#E8E5DF] hover:border-[#2D724E]'
                           }`}
                         >
-                          {slot}
+                          {formatTime12h(slot)}
                         </button>
                       ))}
                     </div>

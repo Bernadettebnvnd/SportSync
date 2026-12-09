@@ -4,6 +4,7 @@ import { ArrowLeft, Calendar, MapPin, Clock, MoreVertical, X } from 'lucide-reac
 import { BottomSheet } from '../../design-system/components/BottomSheet';
 import { Button } from '../../design-system/components/Button';
 import { APP_CONFIG } from '../../config/appConfig';
+import { formatTime12h } from '@/lib/datetime';
 
 interface MyBookingsScreenProps {
   bookings?: Array<{
@@ -165,7 +166,7 @@ export const MyBookingsScreen: React.FC<MyBookingsScreenProps> = ({
               <div className="p-3 rounded-2xl bg-[#1C241E] flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2 text-[#A5B0A6]">
                   <Clock className="w-4 h-4 text-[#C8FF2E]" />
-                  <span>{item.date} • {item.time}</span>
+                  <span>{item.date} • {formatTime12h(item.time)}</span>
                 </div>
                 <span className="font-bold text-[#F4F7F0]">
                   {APP_CONFIG.currency}{item.price}

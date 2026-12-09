@@ -12,6 +12,7 @@ import { FacilityPhotoGallery } from '@/components/venues/FacilityPhotoGallery';
 import { extractVenueDetails } from '@/lib/utils/venueDetails';
 import { Venue, Court, Session, SportType, CourtAvailabilitySlot } from '@/types';
 import { formatCurrency, getSportDisplayName } from '@/lib/utils';
+import { formatTime12h } from '@/lib/datetime';
 import {
   ArrowLeft,
   Star,
@@ -579,9 +580,9 @@ export default function VenueDetailPage({ params }: VenuePageProps) {
                                   ? 'bg-[#E8E5DF] text-[#8C877D] cursor-not-allowed line-through opacity-60'
                                   : 'bg-white hover:bg-[#2D724E] hover:text-white border border-[#E8E5DF] text-[#1A241E] shadow-xs active:scale-95'
                               }`}
-                              title={isBooked ? 'Slot unavailable' : `Book slot at ${slot.time}`}
+                              title={isBooked ? 'Slot unavailable' : `Book slot at ${formatTime12h(slot.time)}`}
                             >
-                              {slot.time}
+                              {formatTime12h(slot.time)}
                             </button>
                           );
                         })}

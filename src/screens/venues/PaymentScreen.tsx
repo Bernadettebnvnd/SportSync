@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../../design-system/components/Button';
 import { APP_CONFIG } from '../../config/appConfig';
+import { formatTime12h } from '@/lib/datetime';
 
 export type PaymentMethodOption = 'gcash' | 'maya' | 'bdo' | 'bpi' | 'unionbank' | 'cash';
 
@@ -268,7 +269,7 @@ export const PaymentScreen: React.FC<PaymentScreenProps> = ({
         <div className="p-4 rounded-3xl bg-[#141A15] border border-white/5 flex items-center justify-between shadow-md">
           <div>
             <span className="text-[10px] uppercase font-bold text-[#A5B0A6] block tracking-wider">
-              {bookingDetails?.court || 'Court 1'} &bull; {bookingDetails?.slot || '10:00'}
+              {bookingDetails?.court || 'Court 1'} &bull; {formatTime12h(bookingDetails?.slot || '10:00')}
             </span>
             <div className="flex items-baseline gap-2 mt-0.5">
               <span className="font-display font-black text-2xl text-[#C8FF2E] tabular-nums">

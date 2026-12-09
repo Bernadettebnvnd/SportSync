@@ -36,9 +36,9 @@ const DATE_OPTIONS = ['Any Date', 'Today', 'Tomorrow', 'This Weekend'];
 
 const TIME_OPTIONS = [
   { label: 'Any Time', value: 'all' },
-  { label: 'Morning (06:00 - 12:00)', value: 'morning' },
-  { label: 'Afternoon (12:00 - 17:00)', value: 'afternoon' },
-  { label: 'Evening (17:00 - 23:00)', value: 'evening' },
+  { label: 'Morning (6:00 AM - 12:00 PM)', value: 'morning' },
+  { label: 'Afternoon (12:00 PM - 5:00 PM)', value: 'afternoon' },
+  { label: 'Evening (5:00 PM - 11:00 PM)', value: 'evening' },
 ];
 
 export const VenuesListScreen: React.FC<VenuesListScreenProps> = ({
@@ -88,7 +88,7 @@ export const VenuesListScreen: React.FC<VenuesListScreenProps> = ({
         const sportLower = selectedSport.toLowerCase();
         const primaryMatch = v.sport.toLowerCase().includes(sportLower);
         const featuredMatch = v.featuredSports?.some((s) => s.toLowerCase().includes(sportLower));
-        const courtsMatch = v.courts?.some((c: any) =>
+        const courtsMatch = v.courts?.some((c: { sport?: string; name?: string }) =>
           c.sport?.toLowerCase().includes(sportLower) ||
           c.name?.toLowerCase().includes(sportLower)
         );
@@ -122,7 +122,7 @@ export const VenuesListScreen: React.FC<VenuesListScreenProps> = ({
         const cityMatch = v.city.toLowerCase().includes(q);
         const addressMatch = v.address.toLowerCase().includes(q);
         const sportMatch = v.sport.toLowerCase().includes(q);
-        const courtsMatch = v.courts?.some((c: any) =>
+        const courtsMatch = v.courts?.some((c: { sport?: string; name?: string }) =>
           c.name?.toLowerCase().includes(q) || c.sport?.toLowerCase().includes(q)
         );
         if (!nameMatch && !cityMatch && !addressMatch && !sportMatch && !courtsMatch) {

@@ -9,6 +9,7 @@ import { UserAvatar } from '../../illustrations/Avatars';
 import { APP_CONFIG } from '../../config/appConfig';
 import { useMatchiStore } from '../../lib/store';
 import { extractSlotMinutes } from '../../lib/services/bookings';
+import { formatTime12h } from '@/lib/datetime';
 
 interface BookingFlowScreenProps {
   venue: Venue;
@@ -350,7 +351,7 @@ export const BookingFlowScreen: React.FC<BookingFlowScreenProps> = ({
                         : 'bg-[#1C241E] border-white/5 text-[#F4F7F0] hover:border-white/20'
                     }`}
                 >
-                  <span className="text-xs font-display">{slot.time}</span>
+                  <span className="text-xs font-display">{formatTime12h(slot.time)}</span>
                   <span className={`text-[9px] ${isSelected ? 'text-[#0B0F0C]/80' : 'text-[#A5B0A6]'}`}>
                     {isPast ? 'Passed' : isBooked ? 'Booked' : slot.isPeak ? 'Peak' : 'Std'}
                   </span>

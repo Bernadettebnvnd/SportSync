@@ -141,7 +141,7 @@ export function VenueCard({ venue, onLocateOnMap }: VenueCardProps) {
           <div className="pt-2 border-t border-white/5 flex items-center justify-between text-xs text-[#A5B0A6]">
             <div className="flex items-center gap-1.5 text-[11px] min-w-0">
               <Clock className="w-3.5 h-3.5 text-[#C8FF2E] shrink-0" />
-              <span className="truncate">{hoursText || 'Open daily 06:00 - 23:00'}</span>
+              <span className="truncate">{hoursText || 'Open daily 6:00 AM - 11:00 PM'}</span>
             </div>
 
             <span className="text-[11px] font-bold text-[#C8FF2E] bg-[#1C241E] px-2 py-0.5 rounded-md border border-white/10 shrink-0">

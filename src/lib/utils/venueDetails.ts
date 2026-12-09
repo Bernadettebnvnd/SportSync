@@ -1,5 +1,6 @@
 import { Venue, VenuePhoto } from '@/types';
 import { VenuePhotoItem, VenueSummary } from '@/mock/types';
+import { formatTime12h } from '@/lib/datetime';
 
 export const FACILITY_AMENITY_OPTIONS: string[] = [
   'Floodlights / LED Lighting',
@@ -30,14 +31,15 @@ export function cleanVenueDescription(desc?: string | null): string {
 export function formatOperatingHours(
   oh?: Venue['operating_hours'] | string | null
 ): string {
-  if (!oh) return '06:00 AM - 11:00 PM Daily';
-  if (typeof oh === 'string') return oh.trim() || '06:00 AM - 11:00 PM Daily';
+  if (!oh) return '6:00 AM - 11:00 PM Daily';
+  if (typeof oh === 'string') return formatTime12h(oh.trim()) || '6:00 AM - 11:00 PM Daily';
   if (typeof oh === 'object') {
     const vals = Object.values(oh)
-      .filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+      .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+      .map((v) => formatTime12h(v) || v);
     if (vals.length > 0) return vals.join(' • ');
   }
-  return '06:00 AM - 11:00 PM Daily';
+  return '6:00 AM - 11:00 PM Daily';
 }
 
 /**
