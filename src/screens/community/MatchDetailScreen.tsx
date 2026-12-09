@@ -54,6 +54,7 @@ interface MatchDetailScreenProps {
     pricePerPlayer: number;
     notes?: string;
     coordinates?: [number, number];
+    venueId?: string;
   }) => Promise<void> | void;
   onDeleteGame?: () => Promise<void> | void;
   currentUserName?: string;

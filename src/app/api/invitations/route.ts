@@ -1138,6 +1138,17 @@ export async function POST(req: NextRequest) {
       if (game.visibility) {
         sessionUpdates.visibility = game.visibility;
       }
+      const reqVenueId = typeof (game as any).venueId === 'string' ? (game as any).venueId.trim() : '';
+      if (reqVenueId && UUID_REGEX.test(reqVenueId)) {
+        const { data: exactVenue } = await supabase
+          .from('venues')
+          .select('id')
+          .eq('id', reqVenueId)
+          .maybeSingle();
+        if (exactVenue?.id) {
+          sessionUpdates.venue_id = exactVenue.id;
+        }
+      }
 
       let { data: updatedDb, error: updateDbErr } = await supabase
         .from('sessions')

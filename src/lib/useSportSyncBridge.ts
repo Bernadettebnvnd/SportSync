@@ -2763,6 +2763,7 @@ export function useSportSyncBridge() {
         pricePerPlayer?: number;
         notes?: string;
         coordinates?: [number, number];
+        venueId?: string;
       }
     ): Promise<{ success: boolean; game?: CommunityGame; error?: string }> => {
       let targetGame = games.find((g) => g.id === gameId || (g.sessionId && g.sessionId === gameId));
@@ -2811,6 +2812,17 @@ export function useSportSyncBridge() {
         pricePerPlayer: updates.pricePerPlayer !== undefined ? updates.pricePerPlayer : targetGame.pricePerPlayer,
         notes: updates.notes !== undefined ? updates.notes : targetGame.notes,
         coordinates: updates.coordinates !== undefined ? updates.coordinates : targetGame.coordinates,
+        venueId: updates.venueId !== undefined ? (updates.venueId || undefined) : targetGame.venueId,
+        venueSummary: (() => {
+          if (updates.venueId === undefined) return targetGame.venueSummary;
+          if (!updates.venueId) return undefined;
+          const matchedVenue = store.venues.find(
+            (v) => v.id === updates.venueId || (v as any).slug === updates.venueId
+          );
+          return matchedVenue
+            ? buildVenueSummaryFromDb(matchedVenue, matchedVenue.photos)
+            : targetGame.venueSummary;
+        })(),
         distance:
           updates.locationName && updates.locationName.toLowerCase().includes('naga')
             ? 'Naga City • 0.5 km away'

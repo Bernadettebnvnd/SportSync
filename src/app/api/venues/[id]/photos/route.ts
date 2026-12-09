@@ -139,7 +139,7 @@ export async function POST(
       return NextResponse.json({ error: 'Valid facility UUID is required.' }, { status: 400 });
     }
 
-    const ownership = await verifyVenueOwnership(admin, venueId, user.id);
+    const ownership = await verifyVenueOwnership(admin, venueId, user.id, user.auth_id);
     if (!ownership.authorized) {
       return NextResponse.json(
         { error: ownership.error || 'Forbidden' },
@@ -334,7 +334,7 @@ export async function PATCH(
       return NextResponse.json({ error: 'Valid facility UUID is required.' }, { status: 400 });
     }
 
-    const ownership = await verifyVenueOwnership(admin, venueId, user.id);
+    const ownership = await verifyVenueOwnership(admin, venueId, user.id, user.auth_id);
     if (!ownership.authorized) {
       return NextResponse.json(
         { error: ownership.error || 'Forbidden' },
@@ -476,7 +476,7 @@ export async function DELETE(
       return NextResponse.json({ error: 'Valid facility UUID is required.' }, { status: 400 });
     }
 
-    const ownership = await verifyVenueOwnership(admin, venueId, user.id);
+    const ownership = await verifyVenueOwnership(admin, venueId, user.id, user.auth_id);
     if (!ownership.authorized) {
       return NextResponse.json(
         { error: ownership.error || 'Forbidden' },

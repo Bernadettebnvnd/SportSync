@@ -994,7 +994,7 @@ export const MatchGroupChatScreen: React.FC<MatchGroupChatScreenProps> = ({
               }}
               title="Search Chat History"
               aria-label="Search Chat History"
-              className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all press-scale ${
+              className={`min-w-[40px] min-h-[40px] w-10 h-10 rounded-full border flex items-center justify-center transition-all press-scale ${
                 inChatSearchOpen && activeTab === 'chat'
                   ? 'bg-[#C8FF2E] text-[#0B0F0C] border-[#C8FF2E]'
                   : 'bg-[#1C241E] border-white/10 text-[#A5B0A6] hover:text-white'
@@ -1009,7 +1009,7 @@ export const MatchGroupChatScreen: React.FC<MatchGroupChatScreenProps> = ({
               onClick={() => setActiveTab(activeTab === 'history' ? 'chat' : 'history')}
               title="Chat History & Archive"
               aria-label="Chat History & Archive"
-              className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all press-scale ${
+              className={`min-w-[40px] min-h-[40px] w-10 h-10 rounded-full border flex items-center justify-center transition-all press-scale ${
                 activeTab === 'history'
                   ? 'bg-[#C8FF2E] text-[#0B0F0C] border-[#C8FF2E]'
                   : 'bg-[#1C241E] border-white/10 text-[#C8FF2E] hover:bg-[#C8FF2E]/10'
@@ -1024,66 +1024,52 @@ export const MatchGroupChatScreen: React.FC<MatchGroupChatScreenProps> = ({
               onClick={handleShareRosterLink}
               title="Share Match Link"
               aria-label="Share Match Link"
-              className="w-9 h-9 rounded-full bg-[#1C241E] border border-white/10 text-[#C8FF2E] hover:bg-[#C8FF2E] hover:text-[#0B0F0C] flex items-center justify-center transition-all press-scale"
+              className="min-w-[40px] min-h-[40px] w-10 h-10 rounded-full bg-[#1C241E] border border-white/10 text-[#C8FF2E] hover:bg-[#C8FF2E] hover:text-[#0B0F0C] flex items-center justify-center transition-all press-scale"
             >
               <Share2 className="w-4 h-4" />
-            </button>
-
-            {/* Toggle Roster Button */}
-            <button
-              type="button"
-              onClick={() => setActiveTab(activeTab === 'roster' ? 'chat' : 'roster')}
-              className={`h-9 px-3 rounded-full border text-xs font-bold flex items-center gap-1.5 transition-all press-scale ${
-                activeTab === 'roster'
-                  ? 'bg-[#C8FF2E] text-[#0B0F0C] border-[#C8FF2E]'
-                  : 'bg-[#1C241E] text-[#A5B0A6] border-white/10 hover:text-white'
-              }`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Roster</span>
             </button>
           </div>
         </div>
 
         {/* Segmented View Switcher: Chat vs History vs Roster */}
-        <div className="grid grid-cols-3 p-1 rounded-2xl bg-[#0B0F0C] border border-white/5">
+        <div className="grid grid-cols-3 p-1 rounded-2xl bg-[#0B0F0C] border border-white/5 gap-1">
           <button
             type="button"
             onClick={() => setActiveTab('chat')}
-            className={`py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all press-scale ${
+            className={`min-h-[44px] px-1.5 min-w-0 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-all press-scale ${
               activeTab === 'chat'
                 ? 'bg-[#1C241E] text-[#C8FF2E] shadow-sm'
                 : 'text-[#A5B0A6] hover:text-[#F4F7F0]'
             }`}
           >
-            <MessageSquare className="w-3.5 h-3.5" />
-            <span>Chat</span>
+            <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Chat</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('history')}
-            className={`py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all press-scale ${
+            className={`min-h-[44px] px-1.5 min-w-0 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-all press-scale ${
               activeTab === 'history'
                 ? 'bg-[#1C241E] text-[#C8FF2E] shadow-sm'
                 : 'text-[#A5B0A6] hover:text-[#F4F7F0]'
             }`}
           >
-            <History className="w-3.5 h-3.5" />
-            <span>History ({messages.length})</span>
+            <History className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">History ({messages.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('roster')}
-            className={`py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all press-scale ${
+            className={`min-h-[44px] px-1.5 min-w-0 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-all press-scale ${
               activeTab === 'roster'
                 ? 'bg-[#1C241E] text-[#C8FF2E] shadow-sm'
                 : 'text-[#A5B0A6] hover:text-[#F4F7F0]'
             }`}
           >
-            <Users className="w-3.5 h-3.5" />
-            <span>Roster ({isUnlimitedSpots ? spotsJoined : `${spotsJoined}/${spotsTotal}`})</span>
+            <Users className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Roster ({isUnlimitedSpots ? spotsJoined : `${spotsJoined}/${spotsTotal}`})</span>
           </button>
         </div>
       </div>

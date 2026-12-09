@@ -256,21 +256,33 @@ export function formatTime12h(timeOrIso?: string | null): string {
   const trimmed = timeOrIso.trim();
   if (!trimmed) return '';
 
-  // Handle pre-joined ranges like "16:00 - 18:00" or "16:00 – 18:00"
+  // Handle clean pre-joined time ranges like "16:00 - 18:00" or "16:00 – 18:00"
   if (!trimmed.includes('T') && /\s[-–]\s/.test(trimmed)) {
-    const [startPart, endPart] = trimmed.split(/\s[-–]\s/);
-    if (startPart && endPart) {
-      return `${formatTime12h(startPart)} - ${formatTime12h(endPart)}`;
+    const parts = trimmed.split(/\s[-–]\s/);
+    if (parts.length === 2 && parseTimeTo24h(parts[0]) && parseTimeTo24h(parts[1])) {
+      return `${formatTime12h(parts[0])} - ${formatTime12h(parts[1])}`;
     }
   }
 
   const parsed = parseTimeTo24h(trimmed);
-  if (!parsed) return trimmed;
+  if (parsed) {
+    const period = parsed.hour24 >= 12 ? 'PM' : 'AM';
+    const hour12 = parsed.hour24 % 12 === 0 ? 12 : parsed.hour24 % 12;
+    const minStr = String(parsed.minute).padStart(2, '0');
+    return `${hour12}:${minStr} ${period}`;
+  }
 
-  const period = parsed.hour24 >= 12 ? 'PM' : 'AM';
-  const hour12 = parsed.hour24 % 12 === 0 ? 12 : parsed.hour24 % 12;
-  const minStr = String(parsed.minute).padStart(2, '0');
-  return `${hour12}:${minStr} ${period}`;
+  // Fallback for prefixed/compound operating-hours strings like "Monday – Sunday: 06:00 - 23:00"
+  return trimmed.replace(
+    /\b([01]?\d|2[0-3]):([0-5]\d)(?!\s*(?:AM|PM))\b/gi,
+    (match) => {
+      const p = parseTimeTo24h(match);
+      if (!p) return match;
+      const period = p.hour24 >= 12 ? 'PM' : 'AM';
+      const hour12 = p.hour24 % 12 === 0 ? 12 : p.hour24 % 12;
+      return `${hour12}:${String(p.minute).padStart(2, '0')} ${period}`;
+    }
+  );
 }
 
 /**

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { CommunityGame } from '@/mock/types';
 import { APP_CONFIG } from '@/config/appConfig';
+import { useMatchiStore } from '@/lib/store';
 import { Stepper, Toggle } from '@/design-system/components/SegmentedControl';
 import { DateStrip, generateUpcomingDates } from '@/design-system/components/DateStrip';
 import { MonthCalendarSheet } from '@/design-system/components/MonthCalendarSheet';
@@ -69,6 +70,7 @@ interface EditGameModalProps {
     pricePerPlayer: number;
     notes?: string;
     coordinates?: [number, number];
+    venueId?: string;
   }) => Promise<void> | void;
 }
 
@@ -117,6 +119,7 @@ export const EditGameModal: React.FC<EditGameModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const { venues: storeVenues } = useMatchiStore();
   const todayISO = getManilaTodayISO();
   const tomorrowISO = getManilaTomorrowISO();
 
@@ -169,7 +172,7 @@ export const EditGameModal: React.FC<EditGameModalProps> = ({
   const [locationDetails, setLocationDetails] = useState(initialSafeDetails);
   const [coordinates, setCoordinates] = useState<[number, number]>(() => resolveInitialCoords(game));
   const [hasPin, setHasPin] = useState<boolean>(true);
-  const [selectedVenueId, setSelectedVenueId] = useState<string>('');
+  const [selectedVenueId, setSelectedVenueId] = useState<string>(game.venueId || '');
 
   const [skillLevel, setSkillLevel] = useState<'Beginner' | 'Casual' | 'Intermediate' | 'Competitive'>(
     game.skillLevel || 'Casual'
@@ -223,7 +226,7 @@ export const EditGameModal: React.FC<EditGameModalProps> = ({
       setLocationDetails(safeDet);
       setCoordinates(resolveInitialCoords(game));
       setHasPin(Boolean(safeLoc));
-      setSelectedVenueId('');
+      setSelectedVenueId(game.venueId || '');
 
       setSkillLevel(game.skillLevel || 'Casual');
       const unlimited = game.spotsTotal === null;
@@ -384,6 +387,7 @@ export const EditGameModal: React.FC<EditGameModalProps> = ({
         pricePerPlayer: splitCost ? pricePerPlayer : 0,
         notes: notes.trim(),
         coordinates,
+        venueId: selectedVenueId || undefined,
       });
 
       onClose();
@@ -696,7 +700,8 @@ export const EditGameModal: React.FC<EditGameModalProps> = ({
             coordinates={coordinates}
             hasPin={hasPin}
             selectedVenueId={selectedVenueId}
-            showQuickHubs={false}
+            showQuickHubs={true}
+            partnerVenues={storeVenues}
             onChangeLocation={(update) => {
               setLocationName(update.locationName);
               setCoordinates(update.coordinates);

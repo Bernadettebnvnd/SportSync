@@ -864,7 +864,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: 'Forbidden: Only the host can delete this game.' }, { status: 403 });
       }
 
-      // Clean up participation, queues, matches, and payments
+      // Clean up participation, queues, matches, payments, and chat history
+      try { await supabase.from('game_chat_messages').delete().eq('game_id', idToDelete); } catch {}
       try { await supabase.from('session_participants').delete().eq('session_id', idToDelete); } catch {}
       try { await supabase.from('queues').delete().eq('session_id', idToDelete); } catch {}
       try { await supabase.from('matches').delete().eq('session_id', idToDelete); } catch {}
@@ -876,18 +877,29 @@ export async function POST(req: NextRequest) {
 
       // Broadcast realtime deletion across all active match screens
       const broadcastChannels = ['sportsync-live-match-rosters', 'sportsync-global-games'];
+      const deletePayload = {
+        gameId: idToDelete,
+        sessionId: idToDelete,
+        inviteCode: targetSession.invite_code,
+      };
       for (const chName of broadcastChannels) {
         try {
           const ch = supabase.channel(chName);
-          await ch.send({
-            type: 'broadcast',
-            event: 'game_deleted',
-            payload: {
-              gameId: idToDelete,
-              sessionId: idToDelete,
-              inviteCode: targetSession.invite_code,
-            },
-          });
+          try {
+            if (typeof (ch as any).httpSend === 'function') {
+              await (ch as any).httpSend('game_deleted', deletePayload);
+            } else {
+              await ch.send({
+                type: 'broadcast',
+                event: 'game_deleted',
+                payload: deletePayload,
+              });
+            }
+          } finally {
+            try {
+              await supabase.removeChannel(ch);
+            } catch {}
+          }
         } catch {}
       }
 
@@ -1161,12 +1173,26 @@ export async function POST(req: NextRequest) {
         if (inserted || !isMissingColumnError(insertErr)) break;
       }
 
+      if (
+        insertErr &&
+        insertErr.code === '23502' &&
+        insertErr.message?.includes('max_players')
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              'Database migration required for unlimited-spot matches: run 20261126_wizard_ends_at_and_nullable_capacity.sql in Supabase SQL Editor.',
+          },
+          { status: 500 }
+        );
+      }
+
       // Handle case where venue_id NOT NULL constraint (23502) is still active in Postgres before SQL migration is executed
       const isVenueNullError = Boolean(
-        insertErr && (
-          insertErr.code === '23502' ||
-          (insertErr.message && insertErr.message.includes('venue_id'))
-        )
+        insertErr &&
+          insertErr.message?.includes('venue_id') &&
+          (insertErr.code === '23502' || insertErr.message.includes('not-null'))
       );
       if (isVenueNullError) {
         console.warn('[/api/games POST] sessions.venue_id is NOT NULL in DB; resolving guaranteed fallback venue.');
